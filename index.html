@@ -186,4 +186,17 @@ $('startAuction').onclick=()=>{const franchise=$('teamChoices').dataset.franchis
 $('startButton').onclick=()=>{if(!started||current||finished)return;$('startButton').disabled=true;$('startButton').textContent='AUCTION STARTED';addLog('The auctioneer welcomes all 30 franchise seats.');startLot()};
 $('backSetup').onclick=()=>{clearInterval(timerHandle);clearTimeout(phaseHandle);if('speechSynthesis'in window)window.speechSynthesis.cancel();location.reload()};
 </script>
-<script type="module" src="./firebase-multiplayer.js"></script>\n</body></html>
+<script>
+(function(){
+ const statusEl=document.getElementById('onlineStatus');
+ const joinBtn=document.getElementById('joinPrivate');
+ const show=m=>{if(statusEl)statusEl.textContent=m};
+ window.addEventListener('error',e=>show('Website JavaScript error: '+(e.message||'unknown error')));
+ window.addEventListener('unhandledrejection',e=>show('Website loading error: '+(e.reason?.message||String(e.reason||'unknown error'))));
+ if(joinBtn)joinBtn.addEventListener('click',()=>{
+   show('JOIN BUTTON CLICKED — checking connection…');
+   setTimeout(()=>{if(statusEl?.textContent==='JOIN BUTTON CLICKED — checking connection…')show('MULTIPLAYER SCRIPT DID NOT RESPOND. The latest multiplayer JavaScript may not have loaded. Refresh the page or check the Vercel deployment.');},700);
+ },true);
+})();
+</script>
+<script type="module" src="./firebase-multiplayer.js" onerror="document.getElementById('onlineStatus').textContent='MULTIPLAYER SCRIPT FAILED TO LOAD. Check Vercel deployment.'"></script>\n</body></html>
