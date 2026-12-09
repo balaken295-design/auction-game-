@@ -29,7 +29,7 @@ function selectedSeatIndex(members){
 }
 const format=()=> $('auctionModeOnline')?.value || 'mega';
 function showLobby(){ $('onlineLobby')?.classList.remove('hidden'); $('aiSetupGrid')?.classList.add('hidden'); }
-function showSetup(){ $('onlineLobby')?.classList.add('hidden'); $('aiSetupGrid')?.classList.remove('hidden'); }
+function showSetup(){ $('onlineLobby')?.classList.add('hidden'); $('aiSetupGrid')?.classList.remove('hidden'); $('modePicker')?.classList.remove('hidden'); }
 function roomUI(roomId,data){
  activeRoom={id:roomId,...data};
  $('roomCodeValue').textContent=roomId;
@@ -98,7 +98,7 @@ async function boot(){
   status('Ready to retry · '+(e.message||'Firebase connection unavailable'));
  }
 }
-$('modeAI').onclick=()=>{leaveRoom();showSetup()};
+$('modeAI').onclick=()=>{showSetup();$('aiSetupGrid')?.scrollIntoView({behavior:'smooth',block:'start'});};
 $('backToAI').onclick=()=>{leaveRoom();showSetup()};
 $('modePrivate').onclick=()=>{showLobby();$('roomActions').classList.remove('hidden')};
 $('modePublic').onclick=async()=>{showLobby();status('Finding a public room…');try{await findPublic()}catch(e){status(e.message)}};
