@@ -3,7 +3,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gsta
 import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, onSnapshot, runTransaction, serverTimestamp, query, where, getDocs, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCtmQgRHOsddvpu-kJZRLCCN48hQ4KcB_o",
+  apiKey: "AIzaSyCtmQgRHOsddvpu-kJZRLCCn48hQ4KcB_o",
   authDomain: "auction-game-67938.firebaseapp.com",
   projectId: "auction-game-67938",
   storageBucket: "auction-game-67938.firebasestorage.app",
