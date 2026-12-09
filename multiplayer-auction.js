@@ -102,41 +102,27 @@ function ensurePanel(){
  panel=document.createElement("section");panel.id="multiAuctionPanel";panel.className="panel";panel.style.marginTop="18px";
  panel.innerHTML=`
  <div class="room-head"><div><div class="eyebrow">LIVE MULTIPLAYER AUCTION</div><h2 style="margin:5px 0">THE AUCTION ARENA</h2><div class="muted" id="multiMySeat"></div></div><div class="pill" id="multiPhase">WAITING</div></div>
- <div class="grid" style="margin-top:14px">
-  <section class="panel multi-arena-stage" style="text-align:center">
-   <div class="multi-stage-top"><span class="live">LIVE AUCTION FLOOR</span><span class="auctioneer-tag">🎙 RAJA · ARENA AUCTIONEER</span></div>\n   <p class="auctioneer-calls">7 LIVE CALLS · PLAYER INTRO · BID ACCEPTED · GOING ONCE · GOING TWICE · GOING THRICE · SOLD · UNSOLD</p>
-   <div class="eyebrow" id="multiLot">PLAYER 0</div>
-   <div class="avatar" id="multiAvatar">IPL</div>
-   <h2 id="multiPlayerName">Waiting for host</h2>
-   <p class="muted" id="multiPlayerMeta">The host will start the auction.</p>
-   <div class="player-stats" id="multiPlayerStats"></div>
-   <p class="muted" id="multiLastTeam">LAST IPL TEAM · —</p>
-   <div class="price" id="multiPrice">₹ —</div>
-   <p class="muted" id="multiBidLeader">No active bid</p>
-   <div class="timer-readout" id="multiCountdown">00:10</div>
-   <div class="bidbar" style="margin-top:14px">
-    <button id="multiVoiceButton" class="ghost">🔊 ENABLE RAJA’S VOICE</button>
-    <button id="multiBidButton" disabled>PLACE BID</button>
-    <button id="multiPassButton" class="ghost" disabled>PASS</button>
-   </div>
-   <p class="muted" id="multiFeedback" aria-live="polite"></p>
-  </section>
-  <aside class="panel">
-   <div class="eyebrow">YOUR FRANCHISE</div><h2 id="multiTeamName">—</h2>
-   <div class="mini-stat"><div class="stat"><small>Remaining purse</small><b id="multiPurse">₹0 Cr</b></div><div class="stat"><small>Squad</small><b id="multiSlots">0 / 25</b></div></div>
-   <div class="eyebrow" style="margin-top:18px">HOST CONTROLS</div>
-   <div class="bidbar" style="justify-content:flex-start;margin-top:9px">
-    <button class="timer-choice active" id="multiTimer10">10 SEC</button><button class="timer-choice" id="multiTimer5">5 SEC</button>
-    <button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button>
-    <button class="ghost small" id="multiSkip">CLOSE LOT</button><button class="danger small" id="multiEnd">END AUCTION</button>
-   </div>
-   <p class="muted" id="multiHostNote">Only the room host can control the auction timer.</p>
-  </aside>
- </div>
- <div class="grid" style="margin-top:14px">
-  <section class="panel"><div class="eyebrow">FRANCHISE PURSES & SQUADS</div><div id="multiStandings" class="team-roster" style="max-height:360px;overflow:auto"></div></section>
-  <section class="panel"><div class="eyebrow">SOLD PLAYERS / BID HISTORY</div><div id="multiLog" class="log" style="max-height:360px"></div></section>
- </div>`;
+ <section class="multi-live-board">
+  <div class="multi-board-heading"><div><div class="eyebrow">THE LIVE AUCTION FLOOR</div><h2>PLAYER WALKOUT BOARD</h2><p>Every lot gets its own spotlight. Player portrait, profile, bid and timer stay together on one screen.</p></div><div class="multi-lot-chip" id="multiLot">LOT 01</div></div>
+  <div class="multi-arena-layout">
+   <section class="multi-arena-stage">
+    <div class="multi-stage-top"><span class="live">LIVE · PLAYER ENTRANCE</span><span class="auctioneer-tag">🎙 RAJA · ARENA AUCTIONEER</span></div>
+    <p class="auctioneer-calls">PLAYER INTRO · BID ACCEPTED · GOING ONCE · GOING TWICE · GOING THRICE · SOLD · UNSOLD</p>
+    <div class="multi-player-walkout">
+     <div class="multi-player-poster"><div class="multi-poster-ribbon">NOW ON THE BLOCK</div><div class="multi-player-photo" id="multiAvatar">IPL</div><div class="multi-poster-footer">IPL 2027 · PLAYER LOT</div></div>
+     <div class="multi-player-info"><div class="eyebrow">CURRENT PLAYER</div><h2 id="multiPlayerName">Waiting for host</h2><p class="muted" id="multiPlayerMeta">The host will start the auction.</p><div class="player-stats" id="multiPlayerStats"></div><p class="muted" id="multiLastTeam">LAST IPL TEAM · —</p><div class="multi-price-panel"><small>CURRENT BID</small><div class="price" id="multiPrice">₹ —</div><p class="muted" id="multiBidLeader">No active bid</p></div></div>
+    </div>
+    <div class="multi-action-strip"><div class="multi-countdown-box"><small>TIME LEFT</small><div class="timer-readout" id="multiCountdown">00:10</div></div><div class="bidbar"><button id="multiVoiceButton" class="ghost">🔊 ENABLE RAJA’S VOICE</button><button id="multiBidButton" disabled>PLACE BID</button><button id="multiPassButton" class="ghost" disabled>PASS</button></div></div>
+    <p class="muted" id="multiFeedback" aria-live="polite"></p>
+   </section>
+   <aside class="multi-control-column">
+    <section class="panel multi-my-franchise"><div class="eyebrow">YOUR FRANCHISE SEAT</div><h2 id="multiTeamName">—</h2><div class="mini-stat"><div class="stat"><small>Remaining purse</small><b id="multiPurse">₹0 Cr</b></div><div class="stat"><small>Squad</small><b id="multiSlots">0 / 25</b></div></div></section>
+    <section class="panel multi-host-controls"><div class="eyebrow">AUCTION CONTROL DESK</div><h2>Host controls</h2><div class="bidbar"><button class="timer-choice active" id="multiTimer10">10 SEC</button><button class="timer-choice" id="multiTimer5">5 SEC</button><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="ghost small" id="multiSkip">CLOSE LOT</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">Only the room host can control the auction timer.</p></section>
+   </aside>
+  </div>
+  <section class="multi-team-board"><div class="multi-board-heading"><div><div class="eyebrow">30 FRANCHISE SEATS · LIVE STATUS</div><h2>THE FRANCHISE WALL</h2><p>All ten franchises, with three independently bidding seats each.</p></div><div class="multi-board-legend"><span><i class="seat-dot live-dot"></i> Active bidder</span><span><i class="seat-dot"></i> Waiting</span></div></div><div id="multiStandings" class="multi-franchise-grid"></div></section>
+  <div class="multi-history-grid"><section class="panel"><div class="eyebrow">SOLD PLAYERS / BID HISTORY</div><div id="multiLog" class="log"></div></section><section class="panel"><div class="eyebrow">ROOM PARTICIPANTS</div><div id="multiParticipants" class="members"></div></section></div>
+ </section>
  $("roomPanel")?.append(panel);
  $("roomStartButton")?.addEventListener("click",()=>{});
  $("multiVoiceButton").onclick=enableArenaVoice;
@@ -169,7 +155,9 @@ function render(){
   $("multiPlayerMeta").textContent="The host can start once everyone has joined.";
   $("multiPlayerStats").innerHTML="";$("multiLastTeam").textContent="LAST IPL TEAM · —";
   $("multiBidButton").disabled=true;$("multiPassButton").disabled=true;
-  $("multiStandings").innerHTML=(latestRoom?.members?Object.values(latestRoom.members):[]).map(x=>'<div class="roster-row"><strong>'+escapeHtml(x.name)+'</strong><b>'+escapeHtml(teamLabel(x.seatIndex))+'</b></div>').join("");
+  const lobbyMembers=latestRoom?.members||{};
+  $("multiStandings").innerHTML=Array.from({length:10},(_,f)=>{const franchise=FRANCHISES[f]?.id||"TEAM";return '<section class="multi-franchise-group"><header><b>'+escapeHtml(franchise)+'</b><small>3 SEATS</small></header><div class="multi-franchise-seats">'+[0,1,2].map(slot=>{const index=f*3+slot,member=Object.values(lobbyMembers).find(x=>x.seatIndex===index);return '<article class="multi-seat-card '+(member?'occupied':'open')+'"><b>'+escapeHtml(franchise)+' '+(slot+1)+'</b><span>'+(member?escapeHtml(member.name):'OPEN SEAT')+'</span><small>'+(member?'IN LOBBY':'WAITING')+'</small></article>'}).join("")+'</div></section>'}).join("");
+  $("multiParticipants").innerHTML=Object.values(lobbyMembers).map(x=>'<span class="member-chip">'+escapeHtml(x.name)+' · '+escapeHtml(teamLabel(x.seatIndex))+'</span>').join("");
   return;
  }
  const team=myTeam(state),p=state.currentPlayer;
@@ -192,7 +180,9 @@ function render(){
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
  $("multiPurse").textContent="₹"+money(team?.purse)+" Cr";
  $("multiSlots").textContent=(team?.squad?.length||0)+" / "+(team?.maxSlots||25);
- $("multiStandings").innerHTML=(state.teams||[]).map(t=>'<div class="roster-row"><div><strong>'+escapeHtml(t.id)+'</strong><div class="member">'+(t.squad?.length||0)+'/'+t.maxSlots+' players · '+(t.squad||[]).map(x=>escapeHtml(x.name)).join(", ")+'</div></div><b>₹'+money(t.purse)+' Cr</b></div>').join("");
+ const activeSeat=state.highBidderUid?latestRoom?.members?.[state.highBidderUid]?.seatIndex:null;
+ $("multiStandings").innerHTML=Array.from({length:10},(_,f)=>{const franchise=FRANCHISES[f]?.id||"TEAM";return '<section class="multi-franchise-group"><header><b>'+escapeHtml(franchise)+'</b><small>FRANCHISE</small></header><div class="multi-franchise-seats">'+[0,1,2].map(slot=>{const index=f*3+slot,t=state.teams?.[index],member=Object.values(latestRoom?.members||{}).find(x=>x.seatIndex===index),active=activeSeat===index;return '<article class="multi-seat-card '+(active?'active-bid':'')+' '+(member?'occupied':'open')+'"><div class="multi-seat-top"><b>'+escapeHtml(franchise)+' '+(slot+1)+'</b><span>'+(active?'🔴 LIVE':member?'● JOINED':'○ OPEN')+'</span></div><strong class="multi-seat-purse">₹'+money(t?.purse)+' Cr</strong><small>'+(t?.squad?.length||0)+' / '+(t?.maxSlots||25)+' PLAYERS</small><div class="multi-seat-progress"><i style="width:'+Math.min(100,((t?.squad?.length||0)/(t?.maxSlots||25))*100)+'%"></i></div><div class="multi-seat-last">'+(t?.squad?.length?'Last buy: '+escapeHtml(t.squad[t.squad.length-1].name):member?escapeHtml(member.name):'Waiting for player')+'</div></article>'}).join("")+'</div></section>'}).join("");
+ $("multiParticipants").innerHTML=Object.values(latestRoom?.members||{}).map(x=>'<span class="member-chip">'+escapeHtml(x.name)+' · '+escapeHtml(teamLabel(x.seatIndex))+'</span>').join("");
  $("multiLog").innerHTML=(state.log||[]).slice().reverse().map(x=>'<div>'+escapeHtml(x)+'</div>').join("");
  if(state.phase==="completed"){$("multiFeedback").textContent="Auction completed.";$("multiBidButton").disabled=true}
 }
