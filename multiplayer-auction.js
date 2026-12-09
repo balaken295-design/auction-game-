@@ -141,7 +141,9 @@ function ensurePanel(){
  </section>`;
  $("roomPanel")?.append(panel);
  $("roomStartButton")?.addEventListener("click",()=>{});
- $("multiVoiceButton").onclick=toggleArenaVoice;\n $("multiVoiceSelect").onchange=e=>{selectedArenaVoiceURI=e.target.value;if(voiceEnabled)speakArena("Auctioneer voice changed.")};\n refreshArenaVoices();if("speechSynthesis" in window)window.speechSynthesis.addEventListener("voiceschanged",refreshArenaVoices);
+ $("multiVoiceButton").onclick=toggleArenaVoice;
+ $("multiVoiceSelect").onchange=e=>{selectedArenaVoiceURI=e.target.value;if(voiceEnabled)speakArena("Auctioneer voice changed.")};
+ refreshArenaVoices();if("speechSynthesis" in window)window.speechSynthesis.addEventListener("voiceschanged",refreshArenaVoices);
  $("multiBidButton").onclick=placeBid;
  $("multiPassButton").onclick=passOnPlayer;
  $("multiTimer10").onclick=()=>changeTimer(10);
@@ -197,7 +199,10 @@ function render(){
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
  $("multiPurse").textContent="₹"+money(team?.purse)+" Cr";
  $("multiSlots").textContent=(team?.squad?.length||0)+" / "+(team?.maxSlots||25);
- const leadingMember=state.highBidderUid?latestRoom?.members?.[state.highBidderUid]:null;\n const aiLeading=!!state.highBidderUid&&!leadingMember;\n const activeSeat=leadingMember?.seatIndex??null;\n $("multiStandings").classList.toggle("ai-bidding",aiLeading);
+ const leadingMember=state.highBidderUid?latestRoom?.members?.[state.highBidderUid]:null;
+ const aiLeading=!!state.highBidderUid&&!leadingMember;
+ const activeSeat=leadingMember?.seatIndex??null;
+ $("multiStandings").classList.toggle("ai-bidding",aiLeading);
  $("multiStandings").innerHTML=Array.from({length:10},(_,f)=>{const franchise=FRANCHISES[f]?.id||"TEAM";return '<section class="multi-franchise-group"><header><b>'+escapeHtml(franchise)+'</b><small>FRANCHISE</small></header><div class="multi-franchise-seats">'+[0,1,2].map(slot=>{const index=f*3+slot,t=state.teams?.[index],member=Object.values(latestRoom?.members||{}).find(x=>x.seatIndex===index),active=activeSeat===index;return '<article class="multi-seat-card '+(active?'active-bid':'')+' '+(member?'occupied':'open')+'"><div class="multi-seat-top"><b>'+escapeHtml(franchise)+' '+(slot+1)+'</b><span>'+(active?'🔴 LIVE':member?'● JOINED':'○ OPEN')+'</span></div><div class="multi-paddle-stage"><div class="multi-paddle '+(active?'raised':'')+'" style="--paddle-color:'+paddleColor(franchise)+'" aria-label="'+escapeHtml(franchise)+' '+(slot+1)+' '+(active?'paddle raised':'paddle down')+'"><span>'+escapeHtml(franchise)+'</span></div><small>'+(active?'BID RAISED':'PADDLE DOWN')+'</small></div><strong class="multi-seat-purse">₹'+money(t?.purse)+' Cr</strong><small>'+(t?.squad?.length||0)+' / '+(t?.maxSlots||25)+' PLAYERS</small><div class="multi-seat-progress"><i style="width:'+Math.min(100,((t?.squad?.length||0)/(t?.maxSlots||25))*100)+'%"></i></div><div class="multi-seat-last">'+(t?.squad?.length?'Last buy: '+escapeHtml(t.squad[t.squad.length-1].name):member?escapeHtml(member.name):'Waiting for player')+'</div></article>'}).join("")+'</div></section>'}).join("");
  $("multiParticipants").innerHTML=Object.values(latestRoom?.members||{}).map(x=>'<span class="member-chip">'+escapeHtml(x.name)+' · '+escapeHtml(teamLabel(x.seatIndex))+'</span>').join("");
  $("multiLog").innerHTML=(state.log||[]).slice().reverse().map(x=>'<div>'+escapeHtml(x)+'</div>').join("");
