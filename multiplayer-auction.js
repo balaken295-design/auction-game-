@@ -1,0 +1,241 @@
+import { getApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, runTransaction, onSnapshot, updateDoc, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const db=getFirestore(getApp()), auth=getAuth(getApp());
+const $=id=>document.getElementById(id);
+let stop=null, clock=null, roomId=null, currentUser=null, latestRoom=null, latestState=null, busy=false;
+const FRANCHISES=(window.AUCTION_DATA?.TEAMS||[]);
+const teamForSeat=i=>({franchise:FRANCHISES[Math.floor(i/3)]?.id||"TEAM",slot:i%3+1});
+const money=n=>Number(n||0).toFixed(2);
+const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const increment=p=>Math.round((p+(p<1?.05:p<2?.1:p<5?.2:.25))*100)/100;
+const shuffle=a=>{const x=a.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x};
+const teamLabel=i=>{const x=teamForSeat(i);return x.franchise+" "+x.slot};
+const memberFor=(state,uid)=>Object.values(state.members||{}).find(m=>m.uid===uid);
+function initialTeams(format){
+ const result=[];
+ FRANCHISES.forEach(t=>{for(let n=1;n<=3;n++)result.push({
+  id:t.id+" "+n,franchise:t.id,slot:n,purse:format==="mega"?130:Number(t.purse||0),
+  maxSlots:format==="mega"?25:Number(t.slots||25),maxOverseas:format==="mega"?8:Number(t.overseas||8),
+  squad:[],spent:0,overseas:0
+ })});
+ return result;
+}
+function playersFor(format){
+ const data=window.AUCTION_DATA;
+ if(!data?.PLAYERS?.length)throw new Error("Player list is not available. Reload the website and try again.");
+ const list=shuffle(data.PLAYERS.map(p=>({...p})));
+ if(format==="mega"&&data.DHONI)list.push({...data.DHONI});
+ return list;
+}
+function makeInitialState(format){
+ const players=playersFor(format),teams=initialTeams(format);
+ return {
+  version:1,format,phase:"bidding",players,currentIndex:0,currentPlayer:players[0],
+  currentPrice:Number(players[0]?.base||0),highBidderUid:null,highBidderTeam:null,
+  timerSeconds:10,deadlineAt:Date.now()+10000,teams,log:["Auction started. "+players.length+" players are in the auction pool."],
+  updatedAt:Date.now()
+ };
+}
+function ensurePanel(){
+ let panel=$("multiAuctionPanel");
+ if(panel)return panel;
+ panel=document.createElement("section");panel.id="multiAuctionPanel";panel.className="panel";panel.style.marginTop="18px";
+ panel.innerHTML=`
+ <div class="room-head"><div><div class="eyebrow">LIVE MULTIPLAYER AUCTION</div><h2 style="margin:5px 0">AUCTION FLOOR</h2><div class="muted" id="multiMySeat"></div></div><div class="pill" id="multiPhase">WAITING</div></div>
+ <div class="grid" style="margin-top:14px">
+  <section class="panel" style="text-align:center">
+   <div class="eyebrow" id="multiLot">PLAYER 0</div>
+   <div class="avatar" id="multiAvatar">IPL</div>
+   <h2 id="multiPlayerName">Waiting for host</h2>
+   <p class="muted" id="multiPlayerMeta">The host will start the auction.</p>
+   <div class="price" id="multiPrice">₹ —</div>
+   <p class="muted" id="multiBidLeader">No active bid</p>
+   <div class="timer-readout" id="multiCountdown">00:10</div>
+   <div class="bidbar" style="margin-top:14px">
+    <button id="multiBidButton" disabled>PLACE BID</button>
+    <button id="multiPassButton" class="ghost" disabled>PASS</button>
+   </div>
+   <p class="muted" id="multiFeedback" aria-live="polite"></p>
+  </section>
+  <aside class="panel">
+   <div class="eyebrow">YOUR FRANCHISE</div><h2 id="multiTeamName">—</h2>
+   <div class="mini-stat"><div class="stat"><small>Remaining purse</small><b id="multiPurse">₹0 Cr</b></div><div class="stat"><small>Squad</small><b id="multiSlots">0 / 25</b></div></div>
+   <div class="eyebrow" style="margin-top:18px">HOST CONTROLS</div>
+   <div class="bidbar" style="justify-content:flex-start;margin-top:9px">
+    <button class="timer-choice active" id="multiTimer10">10 SEC</button><button class="timer-choice" id="multiTimer5">5 SEC</button>
+    <button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button>
+    <button class="ghost small" id="multiSkip">CLOSE LOT</button><button class="danger small" id="multiEnd">END AUCTION</button>
+   </div>
+   <p class="muted" id="multiHostNote">Only the room host can control the auction timer.</p>
+  </aside>
+ </div>
+ <div class="grid" style="margin-top:14px">
+  <section class="panel"><div class="eyebrow">FRANCHISE PURSES & SQUADS</div><div id="multiStandings" class="team-roster" style="max-height:360px;overflow:auto"></div></section>
+  <section class="panel"><div class="eyebrow">SOLD PLAYERS / BID HISTORY</div><div id="multiLog" class="log" style="max-height:360px"></div></section>
+ </div>`;
+ $("roomPanel")?.append(panel);
+ $("roomStartButton")?.addEventListener("click",()=>{});
+ $("multiBidButton").onclick=placeBid;
+ $("multiPassButton").onclick=()=>{$("multiFeedback").textContent="You passed on this player. You can bid on the next lot.";$("multiPassButton").disabled=true};
+ $("multiTimer10").onclick=()=>changeTimer(10);
+ $("multiTimer5").onclick=()=>changeTimer(5);
+ $("multiPause").onclick=pauseAuction;
+ $("multiResume").onclick=resumeAuction;
+ $("multiSkip").onclick=()=>settleLot(true);
+ $("multiEnd").onclick=endAuction;
+ return panel;
+}
+function isHost(){return latestRoom?.hostUid===currentUser?.uid}
+function myMember(){return latestRoom?.members?.[currentUser?.uid]||null}
+function myTeam(state){const m=myMember();return m?state.teams?.[m.seatIndex]:null}
+function canAfford(team,p,price){
+ if(!team||!p)return false;
+ return team.purse>=price&&team.squad.length<team.maxSlots&&(p.country==="India"||team.overseas<team.maxOverseas);
+}
+function render(){
+ const panel=ensurePanel();panel.classList.remove("hidden");
+ const m=myMember(),state=latestState;
+ $("multiMySeat").textContent=m?"Your seat: "+teamLabel(m.seatIndex)+" · "+(m.name||"Player"):"You are not listed in this room.";
+ $("multiHostNote").textContent=isHost()?"You are the host. Your browser coordinates the auction clock.":"Only the host can control the auction clock.";
+ ["multiTimer10","multiTimer5","multiPause","multiResume","multiSkip","multiEnd"].forEach(id=>$(id).disabled=!isHost()||!state);
+ if(!state){
+  $("multiPhase").textContent="LOBBY";
+  $("multiPlayerName").textContent="Waiting for host";
+  $("multiPlayerMeta").textContent="The host can start once everyone has joined.";
+  $("multiBidButton").disabled=true;$("multiPassButton").disabled=true;
+  $("multiStandings").innerHTML=(latestRoom?.members?Object.values(latestRoom.members):[]).map(x=>'<div class="roster-row"><strong>'+escapeHtml(x.name)+'</strong><b>'+escapeHtml(teamLabel(x.seatIndex))+'</b></div>').join("");
+  return;
+ }
+ const team=myTeam(state),p=state.currentPlayer;
+ $("multiPhase").textContent=String(state.phase||"bidding").toUpperCase();
+ $("multiTimer10").classList.toggle("active",state.timerSeconds===10);
+ $("multiTimer5").classList.toggle("active",state.timerSeconds===5);
+ $("multiLot").textContent="LOT "+Math.min((state.currentIndex||0)+1,state.players.length)+" / "+state.players.length;
+ $("multiPlayerName").textContent=p?.name||"Auction completed";
+ $("multiPlayerMeta").textContent=p?[p.role,p.country,p.status].filter(Boolean).join(" · ")+" · Base ₹"+money(p.base)+" Cr":"All players have been auctioned.";
+ $("multiAvatar").textContent=p?.name?.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()||"🏆";
+ $("multiPrice").textContent=p?"₹"+money(state.currentPrice)+" Cr":"AUCTION CLOSED";
+ const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
+ $("multiBidLeader").textContent=leader;
+ $("multiBidButton").textContent="BID ₹"+money(increment(Number(state.currentPrice||0)))+" Cr";
+ const allowed=state.phase==="bidding"&&p&&Date.now()<Number(state.deadlineAt||0)&&!state.highBidderUid?.includes?.(currentUser.uid)&&canAfford(team,p,increment(Number(state.currentPrice||0)));
+ $("multiBidButton").disabled=!allowed||busy;
+ $("multiPassButton").disabled=state.phase!=="bidding"||!p;
+ $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
+ $("multiPurse").textContent="₹"+money(team?.purse)+" Cr";
+ $("multiSlots").textContent=(team?.squad?.length||0)+" / "+(team?.maxSlots||25);
+ $("multiStandings").innerHTML=(state.teams||[]).map(t=>'<div class="roster-row"><div><strong>'+escapeHtml(t.id)+'</strong><div class="member">'+(t.squad?.length||0)+'/'+t.maxSlots+' players · '+(t.squad||[]).map(x=>escapeHtml(x.name)).join(", ")+'</div></div><b>₹'+money(t.purse)+' Cr</b></div>').join("");
+ $("multiLog").innerHTML=(state.log||[]).slice().reverse().map(x=>'<div>'+escapeHtml(x)+'</div>').join("");
+ if(state.phase==="completed"){$("multiFeedback").textContent="Auction completed.";$("multiBidButton").disabled=true}
+}
+function updateClock(){
+ if(!latestState)return;
+ if(latestState.phase==="paused"){$("multiCountdown").textContent="PAUSED";return}
+ if(latestState.phase==="completed"){$("multiCountdown").textContent="00:00";return}
+ const left=Math.max(0,Number(latestState.deadlineAt||0)-Date.now());
+ $("multiCountdown").textContent="00:"+String(Math.ceil(left/1000)).padStart(2,"0");
+ if(left<=0&&isHost()&&!busy)settleLot(false);
+}
+async function mutateState(mutator){
+ const ref=doc(db,"rooms",roomId);
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
+  const room=snap.data(),state=room.auctionState;
+  if(room.hostUid!==currentUser.uid)throw new Error("Only the room host can do this.");
+  if(!state)throw new Error("Auction has not started.");
+  const next=mutator(structuredClone(state),room);
+  tx.update(ref,{auctionState:{...next,updatedAt:Date.now()}});
+ });
+}
+async function placeBid(){
+ if(busy||!latestState||latestState.phase!=="bidding")return;
+ busy=true;render();
+ try{
+  const ref=doc(db,"rooms",roomId);
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
+   const room=snap.data(),state=room.auctionState,m=room.members?.[currentUser.uid];
+   if(!m)throw new Error("You are no longer a member of this room.");
+   if(room.status!=="auction"||!state||state.phase!=="bidding")throw new Error("Bidding is not open.");
+   if(Date.now()>=Number(state.deadlineAt||0))throw new Error("The timer has expired. Wait for the next player.");
+   const team=state.teams[m.seatIndex],p=state.currentPlayer,amount=increment(Number(state.currentPrice||0));
+   if(!canAfford(team,p,amount))throw new Error("Your franchise cannot afford this bid or has no eligible squad slot.");
+   const next={...state,currentPrice:amount,highBidderUid:currentUser.uid,highBidderTeam:team.id,deadlineAt:Date.now()+Number(state.timerSeconds||10)*1000,log:[...(state.log||[]).slice(-35),team.id+" bids ₹"+money(amount)+" Cr for "+p.name+"."],updatedAt:Date.now()};
+   tx.update(ref,{auctionState:next});
+  });
+  $("multiFeedback").textContent="Your bid was accepted.";
+ }catch(e){$("multiFeedback").textContent=e.message}
+ finally{busy=false;render()}
+}
+async function settleLot(force){
+ if(!isHost()||busy||!latestState||latestState.phase!=="bidding")return;
+ if(!force&&Date.now()<Number(latestState.deadlineAt||0))return;
+ busy=true;
+ try{
+  const ref=doc(db,"rooms",roomId);
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
+   const room=snap.data(),s=room.auctionState;
+   if(room.hostUid!==currentUser.uid||!s||s.phase!=="bidding")return;
+   if(!force&&Date.now()<Number(s.deadlineAt||0))return;
+   const p=s.currentPlayer,teams=s.teams.map(t=>({...t,squad:[...(t.squad||[])]}));
+   let line;
+   if(s.highBidderUid&&p){
+    const member=room.members?.[s.highBidderUid],team=member?teams[member.seatIndex]:null;
+    if(team&&canAfford(team,p,s.currentPrice)){
+     team.purse=Math.round((team.purse-s.currentPrice)*100)/100;team.spent=Math.round((team.spent+s.currentPrice)*100)/100;
+     team.squad.push({...p,paid:s.currentPrice});if(p.country!=="India")team.overseas++;
+     line="SOLD: "+p.name+" to "+team.id+" for ₹"+money(s.currentPrice)+" Cr.";
+    }else line="UNSOLD: "+p.name+" (winning team no longer eligible).";
+   }else line="UNSOLD: "+(p?.name||"Player")+" — no bids.";
+   const nextIndex=(s.currentIndex||0)+1,nextPlayer=s.players[nextIndex]||null;
+   const next={...s,teams,currentIndex:nextIndex,currentPlayer:nextPlayer,currentPrice:Number(nextPlayer?.base||0),highBidderUid:null,highBidderTeam:null,phase:nextPlayer?"bidding":"completed",deadlineAt:nextPlayer?Date.now()+Number(s.timerSeconds||10)*1000:0,log:[...(s.log||[]).slice(-35),line,...(nextPlayer?["Next lot: "+nextPlayer.name+". Base price ₹"+money(nextPlayer.base)+" Cr."]:["Auction completed."])],updatedAt:Date.now()};
+   tx.update(ref,{auctionState:next});
+  });
+ }catch(e){$("multiFeedback").textContent=e.message}
+ finally{busy=false}
+}
+async function changeTimer(seconds){
+ if(!isHost())return;
+ try{await mutateState(s=>({...s,timerSeconds:seconds,deadlineAt:Date.now()+seconds*1000,log:[...(s.log||[]).slice(-35),"Host set the bidding timer to "+seconds+" seconds."]}))}catch(e){$("multiFeedback").textContent=e.message}
+}
+async function pauseAuction(){
+ try{await mutateState(s=>({...s,phase:"paused",remainingMs:Math.max(0,Number(s.deadlineAt||0)-Date.now()),log:[...(s.log||[]).slice(-35),"Auction paused by host."]}))}catch(e){$("multiFeedback").textContent=e.message}
+}
+async function resumeAuction(){
+ try{await mutateState(s=>({...s,phase:"bidding",deadlineAt:Date.now()+Math.max(1000,Number(s.remainingMs||s.timerSeconds*1000)),log:[...(s.log||[]).slice(-35),"Auction resumed by host."]}))}catch(e){$("multiFeedback").textContent=e.message}
+}
+async function endAuction(){
+ if(!isHost()||!confirm("End this auction for everyone?"))return;
+ try{await mutateState(s=>({...s,phase:"completed",deadlineAt:0,log:[...(s.log||[]).slice(-35),"Host ended the auction."]}))}catch(e){$("multiFeedback").textContent=e.message}
+}
+export async function startMultiplayerAuction(id,user,format){
+ const ref=doc(db,"rooms",id);
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
+  const room=snap.data();if(room.hostUid!==user.uid)throw new Error("Only the host can start the auction.");
+  if(Object.keys(room.members||{}).length<1)throw new Error("At least one participant is required.");
+  if(room.status!=="waiting")throw new Error("This room has already started.");
+  const auctionState=makeInitialState(format);
+  tx.update(ref,{status:"auction",startedAt:Date.now(),auctionState});
+ });
+}
+export function mountMultiplayerAuction(id,user){
+ roomId=id;currentUser=user;
+ ensurePanel().classList.remove("hidden");
+ stop?.();clearInterval(clock);
+ stop=onSnapshot(doc(db,"rooms",id),snap=>{
+  if(!snap.exists())return;
+  latestRoom=snap.data();latestState=latestRoom.auctionState||null;
+  render();updateClock();
+ },err=>{const el=$("multiFeedback");if(el)el.textContent="Auction sync error: "+err.message});
+ clock=setInterval(updateClock,250);
+}
+export function unmountMultiplayerAuction(){
+ stop?.();stop=null;clearInterval(clock);clock=null;latestRoom=null;latestState=null;
+ $("multiAuctionPanel")?.classList.add("hidden");
+}
