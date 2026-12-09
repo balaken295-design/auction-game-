@@ -27,9 +27,9 @@ function initialTeams(format){
 function playersFor(format){
  const data=window.AUCTION_DATA;
  if(!data?.PLAYERS?.length)throw new Error("Player list is not available. Reload the website and try again.");
- const list=shuffle(data.PLAYERS.map(p=>({...p})));
- if(format==="mega"&&data.DHONI)list.push({...data.DHONI});
- return list;
+ const source=data.PLAYERS.map(p=>({...p}));
+ if(format==="mega"&&data.DHONI)source.push({...data.DHONI});
+ return shuffle(source);
 }
 function makeInitialState(format){
  const players=playersFor(format),teams=initialTeams(format);
