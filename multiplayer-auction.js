@@ -163,7 +163,7 @@ function render(){
   $("multiPlayerStats").innerHTML="";$("multiLastTeam").textContent="LAST IPL TEAM · —";
   $("multiBidButton").disabled=true;$("multiPassButton").disabled=true;
   const lobbyMembers=latestRoom?.members||{};
-  $("multiStandings").innerHTML=Array.from({length:10},(_,f)=>{const franchise=FRANCHISES[f]?.id||"TEAM";return '<section class="multi-franchise-group"><header><b>'+escapeHtml(franchise)+'</b><small>3 SEATS</small></header><div class="multi-franchise-seats">'+[0,1,2].map(slot=>{const index=f*3+slot,member=Object.values(lobbyMembers).find(x=>x.seatIndex===index);return '<article class="multi-seat-card '+(member?'occupied':'open')+'"><b>'+escapeHtml(franchise)+' '+(slot+1)+'</b><span>'+(member?escapeHtml(member.name):'OPEN SEAT')+'</span><small>'+(member?'IN LOBBY':'WAITING')+'</small></article>'}).join("")+'</div></section>'}).join("");
+  $("multiStandings").innerHTML=Array.from({length:10},(_,f)=>{const franchise=FRANCHISES[f]?.id||"TEAM";return '<section class="multi-franchise-group"><header><b>'+escapeHtml(franchise)+'</b><small>3 SEATS</small></header><div class="multi-franchise-seats">'+[0,1,2].map(slot=>{const index=f*3+slot,member=Object.values(lobbyMembers).find(x=>x.seatIndex===index);return '<article class="multi-seat-card '+(member?'occupied':'open')+'"><div class="multi-seat-top"><b>'+escapeHtml(franchise)+' '+(slot+1)+'</b><span>'+(member?'● JOINED':'○ OPEN')+'</span></div><div class="multi-paddle-stage"><div class="multi-paddle" style="--paddle-color:'+paddleColor(franchise)+'" aria-label="'+escapeHtml(franchise)+' '+(slot+1)+' paddle down"><span>'+escapeHtml(franchise)+'</span></div><small>PADDLE READY</small></div><strong class="multi-seat-purse">'+(member?escapeHtml(member.name):'OPEN SEAT')+'</strong><small>'+(member?'IN LOBBY':'WAITING FOR PLAYER')+'</small></article>'}).join("")+'</div></section>'}).join("");
   $("multiParticipants").innerHTML=Object.values(lobbyMembers).map(x=>'<span class="member-chip">'+escapeHtml(x.name)+' · '+escapeHtml(teamLabel(x.seatIndex))+'</span>').join("");
   return;
  }
@@ -180,8 +180,9 @@ function render(){
  $("multiPrice").textContent=p?"₹"+money(state.currentPrice)+" Cr":"AUCTION CLOSED";
  const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
  $("multiBidLeader").textContent=leader;
- $("multiBidButton").textContent="BID ₹"+money(increment(Number(state.currentPrice||0)))+" Cr";
- const allowed=state.phase==="bidding"&&p&&serverNowMs()<deadlineMs(state)&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,increment(Number(state.currentPrice||0)));
+ const nextBidAmount=state.highBidderUid?increment(Number(state.currentPrice||0)):Number(state.currentPrice||p?.base||0);
+ $("multiBidButton").textContent=(state.highBidderUid?"RAISE TO ₹":"OPEN AT ₹")+money(nextBidAmount)+" Cr";
+ const allowed=state.phase==="bidding"&&p&&serverNowMs()<deadlineMs(state)&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,nextBidAmount);
  $("multiBidButton").disabled=!allowed||busy;
  $("multiPassButton").disabled=state.phase!=="bidding"||!p;
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
@@ -230,7 +231,7 @@ async function placeBid(){
    if(room.status!=="auction"||!state||state.phase!=="bidding")throw new Error("Bidding is not open.");
    if((state.passedUids||[]).includes(currentUser.uid))throw new Error("You have passed on this player.");
    if(serverNowMs()>=deadlineMs(state))throw new Error("The timer has expired. Wait for the next player.");
-   const team=state.teams[m.seatIndex],p=state.currentPlayer,amount=increment(Number(state.currentPrice||0));
+   const team=state.teams[m.seatIndex],p=state.currentPlayer,amount=state.highBidderUid?increment(Number(state.currentPrice||0)):Number(state.currentPrice||p?.base||0);
    if(!canAfford(team,p,amount))throw new Error("Your franchise cannot afford this bid or has no eligible squad slot.");
    const next={...state,currentPrice:amount,highBidderUid:currentUser.uid,highBidderTeam:team.id,timerStartedAt:serverTimestamp(),durationMs:Number(state.timerSeconds||10)*1000,serverNow:serverTimestamp(),log:[...(state.log||[]).slice(-35),team.id+" bids ₹"+money(amount)+" Cr for "+p.name+"."],updatedAt:Date.now()};
    tx.update(ref,{auctionState:next});
