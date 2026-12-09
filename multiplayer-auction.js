@@ -122,7 +122,7 @@ function ensurePanel(){
   </div>
   <section class="multi-team-board"><div class="multi-board-heading"><div><div class="eyebrow">30 FRANCHISE SEATS · LIVE STATUS</div><h2>THE FRANCHISE WALL</h2><p>All ten franchises, with three independently bidding seats each.</p></div><div class="multi-board-legend"><span><i class="seat-dot live-dot"></i> Active bidder</span><span><i class="seat-dot"></i> Waiting</span></div></div><div id="multiStandings" class="multi-franchise-grid"></div></section>
   <div class="multi-history-grid"><section class="panel"><div class="eyebrow">SOLD PLAYERS / BID HISTORY</div><div id="multiLog" class="log"></div></section><section class="panel"><div class="eyebrow">ROOM PARTICIPANTS</div><div id="multiParticipants" class="members"></div></section></div>
- </section>
+ </section>`;
  $("roomPanel")?.append(panel);
  $("roomStartButton")?.addEventListener("click",()=>{});
  $("multiVoiceButton").onclick=enableArenaVoice;
