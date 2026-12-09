@@ -104,7 +104,7 @@ function ensurePanel(){
  <div class="room-head"><div><div class="eyebrow">LIVE MULTIPLAYER AUCTION</div><h2 style="margin:5px 0">THE AUCTION ARENA</h2><div class="muted" id="multiMySeat"></div></div><div class="pill" id="multiPhase">WAITING</div></div>
  <div class="grid" style="margin-top:14px">
   <section class="panel multi-arena-stage" style="text-align:center">
-   <div class="multi-stage-top"><span class="live">LIVE AUCTION FLOOR</span><span class="auctioneer-tag">🎙 RAJA · ARENA AUCTIONEER</span></div>
+   <div class="multi-stage-top"><span class="live">LIVE AUCTION FLOOR</span><span class="auctioneer-tag">🎙 RAJA · ARENA AUCTIONEER</span></div>\n   <p class="auctioneer-calls">7 LIVE CALLS · PLAYER INTRO · BID ACCEPTED · GOING ONCE · GOING TWICE · GOING THRICE · SOLD · UNSOLD</p>
    <div class="eyebrow" id="multiLot">PLAYER 0</div>
    <div class="avatar" id="multiAvatar">IPL</div>
    <h2 id="multiPlayerName">Waiting for host</h2>
