@@ -58,7 +58,34 @@ header{height:76px;padding:0 clamp(18px,5vw,72px)}
 <main class="wrap">
 <section id="setup">
  <div class="hero"><div><div class="eyebrow">IPL 2027 · Computer-controlled auction</div><h1>BUILD YOUR<br><span style="color:var(--gold)">DREAM SQUAD.</span></h1><p>Select your franchise seat. The computer will run the auctioneer and manage the rival franchises. No host, room code or multiplayer lobby.</p></div><div class="pill">Fan-made simulator · No real money</div></div>
- <div class="grid">
+ <section class="panel" id="modePicker" style="margin-bottom:18px">
+ <div class="eyebrow">CHOOSE YOUR GAME MODE</div><h2>How do you want to play?</h2>
+ <div class="grid" style="margin-top:14px">
+  <button id="modeAI" class="ghost" style="text-align:left;padding:18px"><b style="display:block;font-size:17px">🤖 Play with AI</b><span class="muted">Start the existing single-player auction instantly.</span></button>
+  <button id="modePrivate" class="ghost" style="text-align:left;padding:18px"><b style="display:block;font-size:17px">🔒 Private Room</b><span class="muted">Create a room ID and invite friends to join.</span></button>
+  <button id="modePublic" class="ghost" style="text-align:left;padding:18px"><b style="display:block;font-size:17px">🌐 Public Online</b><span class="muted">Find or create a public waiting room.</span></button>
+ </div>
+</section>
+<section id="onlineLobby" class="panel hidden" style="margin-bottom:18px">
+ <div class="eyebrow">ONLINE LOBBY</div><h2>Play with friends</h2>
+ <p class="muted" id="onlineStatus">Connecting to Firebase…</p>
+ <div id="roomActions">
+  <div class="field"><label>Auction format</label><select id="auctionModeOnline"><option value="mega">Mega Auction · ₹130 Cr per team</option><option value="mini">Mini Auction 2027 · Remaining purse</option></select></div>
+  <div class="grid">
+   <section class="panel"><h2>Create private room</h2><p class="muted">Generate a six-character room ID and share it with friends.</p><button id="createPrivate">CREATE ROOM</button></section>
+   <section class="panel"><h2>Join private room</h2><div class="field"><label>Room ID</label><input id="joinRoomCode" maxlength="6" placeholder="e.g. A7K2PQ"></div><button id="joinPrivate">JOIN ROOM</button></section>
+  </div>
+  <p style="margin-top:14px"><button id="findPublic">FIND PUBLIC ROOM</button> <button id="modeAI" class="ghost">BACK TO AI MODE</button></p>
+ </div>
+ <section id="roomPanel" class="hidden" style="margin-top:16px">
+  <div class="room-head"><div><div class="eyebrow">SHARE THIS ROOM ID</div><div class="room-code" id="roomCodeValue">------</div><div class="muted" id="roomModeValue"></div></div><button id="leaveRoom" class="ghost small">LEAVE ROOM</button></div>
+  <h2>Players in lobby</h2><div class="members" id="roomMembers"></div>
+  <h2 style="margin-top:18px">Franchise seats</h2><div id="roomSeats" class="team-roster" style="max-height:280px;overflow:auto"></div>
+  <p class="notice">Online room creation, joining and live participant updates are connected to Firebase. Shared auction bidding and synchronized auction timers are not enabled in this build yet.</p>
+  <button id="roomStartButton" disabled>WAITING FOR PLAYERS</button>
+ </section>
+</section>
+<div class="grid">
   <section class="panel"><div class="eyebrow">AUCTION FORMAT</div><h2>Choose your auction</h2>
    <div class="field"><label>Format</label><select id="auctionMode"><option value="mega">Mega Auction · ₹130 Cr per team</option><option value="mini">Mini Auction 2027 · Franchise remaining purse</option></select></div>
    <div class="mode-note"><strong>Mega Auction:</strong> All 30 team seats start with ₹130 Cr and 25 squad slots. MS Dhoni is the only retired legend included.<br><strong>Mini Auction:</strong> Each franchise seat uses that franchise's remaining purse and available slots.</div>
@@ -156,4 +183,4 @@ $('startAuction').onclick=()=>{const franchise=$('teamChoices').dataset.franchis
 $('startButton').onclick=()=>{if(!started||current||finished)return;$('startButton').disabled=true;$('startButton').textContent='AUCTION STARTED';addLog('The auctioneer welcomes all 30 franchise seats.');startLot()};
 $('backSetup').onclick=()=>{clearInterval(timerHandle);clearTimeout(phaseHandle);if('speechSynthesis'in window)window.speechSynthesis.cancel();location.reload()};
 </script>
-</body></html>
+<script type="module" src="./firebase-multiplayer.js"></script>\n</body></html>
