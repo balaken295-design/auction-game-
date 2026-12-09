@@ -70,6 +70,8 @@ header{height:76px;padding:0 clamp(18px,5vw,72px)}
  <div class="eyebrow">ONLINE LOBBY</div><h2>Play with friends</h2>
  <p class="muted" id="onlineStatus">Connecting to Firebase…</p>
  <div id="roomActions">
+  <div class="field"><label>Your display name</label><input id="onlinePlayerName" maxlength="20" placeholder="Enter your name"></div>
+  <div class="field"><label>Choose your franchise (up to 3 participants per franchise)</label><select id="onlineTeamChoice"><option value="">Select franchise</option><option value="CSK">Chennai Super Kings (CSK)</option><option value="DC">Delhi Capitals (DC)</option><option value="GT">Gujarat Titans (GT)</option><option value="KKR">Kolkata Knight Riders (KKR)</option><option value="LSG">Lucknow Super Giants (LSG)</option><option value="MI">Mumbai Indians (MI)</option><option value="PBKS">Punjab Kings (PBKS)</option><option value="RCB">Royal Challengers Bengaluru (RCB)</option><option value="RR">Rajasthan Royals (RR)</option><option value="SRH">Sunrisers Hyderabad (SRH)</option></select></div>
   <div class="field"><label>Auction format</label><select id="auctionModeOnline"><option value="mega">Mega Auction · ₹130 Cr per team</option><option value="mini">Mini Auction 2027 · Remaining purse</option></select></div>
   <div class="grid">
    <section class="panel"><h2>Create private room</h2><p class="muted">Generate a six-character room ID and share it with friends.</p><button id="createPrivate">CREATE ROOM</button></section>
