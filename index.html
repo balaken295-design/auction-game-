@@ -407,30 +407,7 @@ function buildSeats(){teams=[];TEAMS.forEach(t=>{for(let n=1;n<=3;n++)teams.push
 let selectedAISeat='CSK 1';
 function renderChoices(){const root=$('teamChoices');if(!root)return;root.innerHTML='';TEAMS.forEach(t=>{for(let n=1;n<=3;n++){const seatId=t.id+' '+n;const wrap=document.createElement('div');wrap.className='franchise-card';const btn=document.createElement('button');btn.type='button';btn.className='team'+(seatId===selectedAISeat?' active':'');btn.dataset.seat=seatId;btn.setAttribute('aria-pressed',String(seatId===selectedAISeat));btn.innerHTML='<b>'+t.id+' '+n+'</b><span>'+t.name+'</span><small>AI FRANCHISE SEAT</small>';btn.addEventListener('click',()=>{selectedAISeat=seatId;root.querySelectorAll('.team').forEach(x=>{const active=x.dataset.seat===selectedAISeat;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active))});$('setupMessage').textContent='Selected: '+selectedAISeat;});wrap.append(btn);root.append(wrap)}});root.dataset.seat=selectedAISeat;$('setupMessage').textContent='Selected: '+selectedAISeat+' · Choose ENTER AUCTION FLOOR when ready.'}
 renderChoices();
-// Control the original YouTube intro soundtrack. Autoplay begins muted;
-// sound is enabled only after the visitor taps the button (browser policy).
-const introVideo=$('introVideo'),musicToggle=$('musicToggle');
-let introVideoMuted=true;
-function sendIntroVideoCommand(func,args=[]){
- if(!introVideo?.contentWindow)return;
- introVideo.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),'https://www.youtube-nocookie.com');
-}
-if(introVideo&&musicToggle){
- musicToggle.addEventListener('click',()=>{
-  introVideoMuted=!introVideoMuted;
-  if(introVideoMuted){
-   sendIntroVideoCommand('mute');
-   musicToggle.textContent='🔊 UNMUTE VIDEO';
-  }else{
-   sendIntroVideoCommand('unMute');
-   sendIntroVideoCommand('setVolume',[35]);
-   sendIntroVideoCommand('playVideo');
-   musicToggle.textContent='🔇 MUTE VIDEO';
-  }
-  musicToggle.setAttribute('aria-pressed',String(!introVideoMuted));
- });
-}
-
+// Intro video is intentionally clean and has no on-video controls.
 function addLog(s){log.unshift(s);log=log.slice(0,40);$('auctionLog').innerHTML=log.map(x=>'<div>'+esc(x)+'</div>').join('')}
 let speechEnabled=false,lastSpokenCall='',selectedSoloVoiceURI='';
 function refreshSoloVoices(){
