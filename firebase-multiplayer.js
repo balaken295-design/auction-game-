@@ -27,8 +27,8 @@ function roomUI(roomId,data){
  $('roomModeValue').textContent=(data.format||'mega').toUpperCase()+' AUCTION';
  $('roomMembers').innerHTML=Object.values(data.members||{}).map(m=>'<div class="member-chip">'+safe(m.name)+(m.uid===data.hostUid?' · HOST':'')+'</div>').join('');
  $('roomSeats').innerHTML=Array.from({length:30},(_,i)=>{const seat=Object.values(data.members||{}).find(m=>m.seatIndex===i);return '<div class="roster-row"><span>'+seatLabel(i)+'</span><b>'+(seat?safe(seat.name):'OPEN')+'</b></div>'}).join('');
- $('roomStartButton').disabled=data.hostUid!==user.uid || Object.keys(data.members||{}).length<1;
- $('roomStartButton').textContent=data.hostUid===user.uid?'START ROOM AUCTION':'WAITING FOR HOST';
+ $('roomStartButton').disabled=data.hostUid!==user.uid || Object.keys(data.members||{}).length<1 || data.status!=='waiting';
+ $('roomStartButton').textContent=data.status==='auction'?'AUCTION IN PROGRESS':(data.hostUid===user.uid?'START AUCTION':'WAITING FOR HOST');
  status(data.status==='auction'?'Auction room active':'Room connected · '+Object.keys(data.members||{}).length+'/30 players');
 }
 function seatLabel(i){const teams=['CSK','DC','GT','KKR','LSG','MI','PBKS','RCB','RR','SRH'];return teams[Math.floor(i/3)]+' '+(i%3+1)}
