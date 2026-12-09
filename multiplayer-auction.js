@@ -7,6 +7,60 @@ let db=null;
 function ensureDb(){if(!db)db=getFirestore(getApp());return db;}
 const $=id=>document.getElementById(id);
 let stop=null, clock=null, roomId=null, currentUser=null, latestRoom=null, latestState=null, busy=false, serverOffsetMs=0;
+let voiceEnabled=false,lastVoicePlayer='',lastVoiceLog='',lastCountdownMark=0,photoPlayerName='';
+const playerPhotoCache=new Map();
+function speakArena(line){
+ if(!voiceEnabled||!('speechSynthesis' in window))return;
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(line);
+ utterance.lang='en-IN';utterance.rate=.91;utterance.pitch=.82;utterance.volume=1;
+ const voices=window.speechSynthesis.getVoices();
+ const voice=voices.find(v=>/^en-IN$/i.test(v.lang))||voices.find(v=>/^en-GB$/i.test(v.lang))||voices.find(v=>/^en-US$/i.test(v.lang));
+ if(voice)utterance.voice=voice;
+ window.speechSynthesis.speak(utterance);
+}
+function enableArenaVoice(){
+ if(!('speechSynthesis' in window)){const b=$('multiVoiceButton');if(b)b.textContent='VOICE NOT SUPPORTED';return;}
+ voiceEnabled=true;
+ const b=$('multiVoiceButton');if(b){b.textContent='🔊 RAJA VOICE ON';b.classList.add('active')}
+ speakArena('Welcome to the arena. I am Raja, your auctioneer. Let the bidding begin!');
+ if(latestState?.currentPlayer)speakArena('Now presenting '+latestState.currentPlayer.name+'. '+latestState.currentPlayer.role+'. Base price '+money(latestState.currentPlayer.base)+' crore. Do I hear an opening bid?');
+}
+function processAuctionVoice(state){
+ if(!state)return;
+ const player=state.currentPlayer;
+ if(player?.name&&player.name!==lastVoicePlayer){
+  lastVoicePlayer=player.name;lastCountdownMark=0;
+  speakArena('Next lot. Presenting '+player.name+'. '+player.country+'. '+player.role+'. Base price '+money(player.base)+' crore. Do I hear an opening bid?');
+ }
+ const line=(state.log||[]).slice(-1)[0]||'';
+ if(line&&line!==lastVoiceLog){
+  lastVoiceLog=line;
+  if(/ bids ₹/i.test(line))speakArena(line.replace(/₹/g,'').replace(/Cr\./g,'crore.'));
+  else if(line.startsWith('SOLD:'))speakArena('Sold! '+line.replace(/^SOLD:\s*/,'').replace(/₹/g,'').replace(/Cr\./g,'crore.'));
+  else if(line.startsWith('UNSOLD:'))speakArena('Unsold. '+line.replace(/^UNSOLD:\s*/,''));
+ }
+}
+function loadPlayerPhoto(player){
+ if(!player)return;
+ const avatar=$('multiAvatar');if(!avatar)return;
+ if(photoPlayerName===player.name)return;
+ photoPlayerName=player.name;
+ const initials=player.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
+ avatar.textContent=initials;
+ let request=playerPhotoCache.get(player.name);
+ if(!request){
+  request=(async()=>{if(player.image)return player.image;try{const response=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(player.name.replace(/ /g,'_')));if(!response.ok)return '';const data=await response.json();return data?.thumbnail?.source||'';}catch{return '';}})();
+  playerPhotoCache.set(player.name,request);
+ }
+ request.then(url=>applyPlayerPhoto(player.name,url));
+}
+function applyPlayerPhoto(name,url){
+ if(!url||latestState?.currentPlayer?.name!==name)return;
+ const avatar=$('multiAvatar');if(!avatar)return;
+ const img=new Image();img.onload=()=>{if(latestState?.currentPlayer?.name===name){img.alt=name;avatar.replaceChildren(img)}};
+ img.src=url;
+}
 const FRANCHISES=(window.AUCTION_DATA?.TEAMS||[]);
 const teamForSeat=i=>({franchise:FRANCHISES[Math.floor(i/3)]?.id||"TEAM",slot:i%3+1});
 const money=n=>Number(n||0).toFixed(2);
@@ -47,17 +101,21 @@ function ensurePanel(){
  if(panel)return panel;
  panel=document.createElement("section");panel.id="multiAuctionPanel";panel.className="panel";panel.style.marginTop="18px";
  panel.innerHTML=`
- <div class="room-head"><div><div class="eyebrow">LIVE MULTIPLAYER AUCTION</div><h2 style="margin:5px 0">AUCTION FLOOR</h2><div class="muted" id="multiMySeat"></div></div><div class="pill" id="multiPhase">WAITING</div></div>
+ <div class="room-head"><div><div class="eyebrow">LIVE MULTIPLAYER AUCTION</div><h2 style="margin:5px 0">THE AUCTION ARENA</h2><div class="muted" id="multiMySeat"></div></div><div class="pill" id="multiPhase">WAITING</div></div>
  <div class="grid" style="margin-top:14px">
-  <section class="panel" style="text-align:center">
+  <section class="panel multi-arena-stage" style="text-align:center">
+   <div class="multi-stage-top"><span class="live">LIVE AUCTION FLOOR</span><span class="auctioneer-tag">🎙 RAJA · ARENA AUCTIONEER</span></div>
    <div class="eyebrow" id="multiLot">PLAYER 0</div>
    <div class="avatar" id="multiAvatar">IPL</div>
    <h2 id="multiPlayerName">Waiting for host</h2>
    <p class="muted" id="multiPlayerMeta">The host will start the auction.</p>
+   <div class="player-stats" id="multiPlayerStats"></div>
+   <p class="muted" id="multiLastTeam">LAST IPL TEAM · —</p>
    <div class="price" id="multiPrice">₹ —</div>
    <p class="muted" id="multiBidLeader">No active bid</p>
    <div class="timer-readout" id="multiCountdown">00:10</div>
    <div class="bidbar" style="margin-top:14px">
+    <button id="multiVoiceButton" class="ghost">🔊 ENABLE RAJA’S VOICE</button>
     <button id="multiBidButton" disabled>PLACE BID</button>
     <button id="multiPassButton" class="ghost" disabled>PASS</button>
    </div>
@@ -81,6 +139,7 @@ function ensurePanel(){
  </div>`;
  $("roomPanel")?.append(panel);
  $("roomStartButton")?.addEventListener("click",()=>{});
+ $("multiVoiceButton").onclick=enableArenaVoice;
  $("multiBidButton").onclick=placeBid;
  $("multiPassButton").onclick=passOnPlayer;
  $("multiTimer10").onclick=()=>changeTimer(10);
@@ -108,6 +167,7 @@ function render(){
   $("multiPhase").textContent="LOBBY";
   $("multiPlayerName").textContent="Waiting for host";
   $("multiPlayerMeta").textContent="The host can start once everyone has joined.";
+  $("multiPlayerStats").innerHTML="";$("multiLastTeam").textContent="LAST IPL TEAM · —";
   $("multiBidButton").disabled=true;$("multiPassButton").disabled=true;
   $("multiStandings").innerHTML=(latestRoom?.members?Object.values(latestRoom.members):[]).map(x=>'<div class="roster-row"><strong>'+escapeHtml(x.name)+'</strong><b>'+escapeHtml(teamLabel(x.seatIndex))+'</b></div>').join("");
   return;
@@ -119,6 +179,9 @@ function render(){
  $("multiLot").textContent="LOT "+Math.min((state.currentIndex||0)+1,state.players.length)+" / "+state.players.length;
  $("multiPlayerName").textContent=p?.name||"Auction completed";
  $("multiPlayerMeta").textContent=p?[p.role,p.country,p.status].filter(Boolean).join(" · ")+" · Base ₹"+money(p.base)+" Cr":"All players have been auctioned.";
+ $("multiPlayerStats").innerHTML=p?[["TEST",p.testCaps],["ODI",p.odiCaps],["T20I",p.t20Caps],["IPL MATCHES",p.iplMatches]].map(x=>`<div class="player-stat"><b>${Number(x[1]||0)}</b><small>${x[0]}</small></div>`).join(""):"";
+ $("multiLastTeam").textContent="LAST IPL TEAM · "+(p?.lastIplTeam||"Not listed");
+ if(p)loadPlayerPhoto(p);
  $("multiAvatar").textContent=p?.name?.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()||"🏆";
  $("multiPrice").textContent=p?"₹"+money(state.currentPrice)+" Cr":"AUCTION CLOSED";
  const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
@@ -139,7 +202,13 @@ function updateClock(){
  if(latestState.phase==="paused"){$("multiCountdown").textContent="PAUSED";return}
  if(latestState.phase==="completed"){$("multiCountdown").textContent="00:00";return}
  const left=Math.max(0,deadlineMs(latestState)-serverNowMs());
- $("multiCountdown").textContent="00:"+String(Math.ceil(left/1000)).padStart(2,"0");
+ const seconds=Math.ceil(left/1000);
+ $("multiCountdown").textContent="00:"+String(seconds).padStart(2,"0");
+ if(seconds<=3&&seconds>=1&&seconds!==lastCountdownMark){
+  lastCountdownMark=seconds;
+  speakArena(seconds===3?"Going once!":seconds===2?"Going twice!":"Going thrice!");
+ }
+ if(seconds>3)lastCountdownMark=0;
  if(left<=0&&isHost()&&!busy)settleLot(false);
 }
 async function mutateState(mutator){
@@ -233,6 +302,19 @@ async function endAuction(){
  if(!isHost()||!confirm("End this auction for everyone?"))return;
  try{await mutateState(s=>({...s,phase:"completed",timerStartedAt:null,serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Host ended the auction."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
+/* Multiplayer 3D stage */
+.multi-arena-stage{position:relative;overflow:hidden;isolation:isolate;perspective:1200px;transform-style:preserve-3d;background:radial-gradient(ellipse at 50% 58%,#1d7652 0,#104533 30%,#0b2630 58%,#0b1424 82%);border:1px solid #9b783d66;box-shadow:inset 0 0 80px #0009,0 22px 60px #0007}
+.multi-arena-stage:before{content:'';position:absolute;inset:17% 12% 10%;border:13px solid #b7833d;border-radius:50%;transform:rotateX(64deg) translateZ(-30px);box-shadow:inset 0 0 45px #000b,0 0 0 5px #342319,0 0 34px #e6ae4d35;pointer-events:none}
+.multi-arena-stage:after{content:'';position:absolute;left:8%;right:8%;bottom:3%;height:100px;border-radius:50%;background:radial-gradient(ellipse,#2d805d 0,#15533f 42%,#0c2926 70%,transparent 72%);border:2px solid #d7a65366;box-shadow:0 18px 35px #0008;transform:rotateX(68deg) translateZ(-18px);pointer-events:none}
+.multi-arena-stage>*{position:relative;z-index:1}
+.multi-stage-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.multi-arena-stage .avatar{box-shadow:0 0 0 7px #f5bd4f16,0 12px 28px #0008;transform:translateZ(42px)}
+.multi-arena-stage h2,.multi-arena-stage .price,.multi-arena-stage .player-stats,.multi-arena-stage .timer-readout{transform:translateZ(36px)}
+.multi-arena-stage .player-stats{margin-left:auto;margin-right:auto}
+.multi-arena-stage .bidbar{transform:translateZ(38px)}
+.multi-arena-stage .avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+@media(max-width:600px){.multi-arena-stage:before{inset:19% 2% 12%;border-width:8px}.multi-arena-stage:after{left:1%;right:1%;height:75px}.multi-stage-top{justify-content:center}}
+
 export async function startMultiplayerAuction(id,user,format){
  ensureDb();
  const ref=doc(db,"rooms",id);
@@ -254,7 +336,7 @@ export function mountMultiplayerAuction(id,user){
   if(!snap.exists())return;
   latestRoom=snap.data();latestState=latestRoom.auctionState||null;
   if(latestState?.serverNow?.toMillis)serverOffsetMs=latestState.serverNow.toMillis()-Date.now();
-  render();updateClock();
+  render();processAuctionVoice(latestState);updateClock();
  },err=>{const el=$("multiFeedback");if(el)el.textContent="Auction sync error: "+err.message});
  clock=setInterval(updateClock,250);
 }
