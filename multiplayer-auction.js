@@ -36,7 +36,7 @@ function makeInitialState(format){
  return {
   version:1,format,phase:"bidding",players,currentIndex:0,currentPlayer:players[0],
   currentPrice:Number(players[0]?.base||0),highBidderUid:null,highBidderTeam:null,
-  timerSeconds:10,deadlineAt:Date.now()+10000,teams,log:["Auction started. "+players.length+" players are in the auction pool."],
+  timerSeconds:10,deadlineAt:Date.now()+10000,passedUids:[],teams,log:["Auction started. "+players.length+" players are in the auction pool."],
   updatedAt:Date.now()
  };
 }
@@ -80,7 +80,7 @@ function ensurePanel(){
  $("roomPanel")?.append(panel);
  $("roomStartButton")?.addEventListener("click",()=>{});
  $("multiBidButton").onclick=placeBid;
- $("multiPassButton").onclick=()=>{$("multiFeedback").textContent="You passed on this player. You can bid on the next lot.";$("multiPassButton").disabled=true};
+ $("multiPassButton").onclick=passOnPlayer;
  $("multiTimer10").onclick=()=>changeTimer(10);
  $("multiTimer5").onclick=()=>changeTimer(5);
  $("multiPause").onclick=pauseAuction;
@@ -122,7 +122,7 @@ function render(){
  const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
  $("multiBidLeader").textContent=leader;
  $("multiBidButton").textContent="BID ₹"+money(increment(Number(state.currentPrice||0)))+" Cr";
- const allowed=state.phase==="bidding"&&p&&Date.now()<Number(state.deadlineAt||0)&&state.highBidderUid!==currentUser.uid&&canAfford(team,p,increment(Number(state.currentPrice||0)));
+ const allowed=state.phase==="bidding"&&p&&Date.now()<Number(state.deadlineAt||0)&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,increment(Number(state.currentPrice||0)));
  $("multiBidButton").disabled=!allowed||busy;
  $("multiPassButton").disabled=state.phase!=="bidding"||!p;
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
@@ -161,6 +161,7 @@ async function placeBid(){
    const room=snap.data(),state=room.auctionState,m=room.members?.[currentUser.uid];
    if(!m)throw new Error("You are no longer a member of this room.");
    if(room.status!=="auction"||!state||state.phase!=="bidding")throw new Error("Bidding is not open.");
+   if((state.passedUids||[]).includes(currentUser.uid))throw new Error("You have passed on this player.");
    if(Date.now()>=Number(state.deadlineAt||0))throw new Error("The timer has expired. Wait for the next player.");
    const team=state.teams[m.seatIndex],p=state.currentPlayer,amount=increment(Number(state.currentPrice||0));
    if(!canAfford(team,p,amount))throw new Error("Your franchise cannot afford this bid or has no eligible squad slot.");
@@ -168,6 +169,23 @@ async function placeBid(){
    tx.update(ref,{auctionState:next});
   });
   $("multiFeedback").textContent="Your bid was accepted.";
+ }catch(e){$("multiFeedback").textContent=e.message}
+ finally{busy=false;render()}
+}
+async function passOnPlayer(){
+ if(busy||!latestState||latestState.phase!=="bidding")return;
+ busy=true;
+ try{
+  const ref=doc(db,"rooms",roomId);
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
+   const room=snap.data(),s=room.auctionState;
+   if(!room.members?.[currentUser.uid]||!s||s.phase!=="bidding")throw new Error("Bidding is not open.");
+   const passed=[...(s.passedUids||[])];
+   if(!passed.includes(currentUser.uid))passed.push(currentUser.uid);
+   tx.update(ref,{auctionState:{...s,passedUids:passed,log:[...(s.log||[]).slice(-35),room.members[currentUser.uid].name+" ("+teamLabel(room.members[currentUser.uid].seatIndex)+") passed on "+s.currentPlayer.name+"."],updatedAt:Date.now()}});
+  });
+  $("multiFeedback").textContent="You passed on this player.";
  }catch(e){$("multiFeedback").textContent=e.message}
  finally{busy=false;render()}
 }
@@ -193,7 +211,7 @@ async function settleLot(force){
     }else line="UNSOLD: "+p.name+" (winning team no longer eligible).";
    }else line="UNSOLD: "+(p?.name||"Player")+" — no bids.";
    const nextIndex=(s.currentIndex||0)+1,nextPlayer=s.players[nextIndex]||null;
-   const next={...s,teams,currentIndex:nextIndex,currentPlayer:nextPlayer,currentPrice:Number(nextPlayer?.base||0),highBidderUid:null,highBidderTeam:null,phase:nextPlayer?"bidding":"completed",deadlineAt:nextPlayer?Date.now()+Number(s.timerSeconds||10)*1000:0,log:[...(s.log||[]).slice(-35),line,...(nextPlayer?["Next lot: "+nextPlayer.name+". Base price ₹"+money(nextPlayer.base)+" Cr."]:["Auction completed."])],updatedAt:Date.now()};
+   const next={...s,teams,currentIndex:nextIndex,currentPlayer:nextPlayer,currentPrice:Number(nextPlayer?.base||0),highBidderUid:null,highBidderTeam:null,passedUids:[],phase:nextPlayer?"bidding":"completed",deadlineAt:nextPlayer?Date.now()+Number(s.timerSeconds||10)*1000:0,log:[...(s.log||[]).slice(-35),line,...(nextPlayer?["Next lot: "+nextPlayer.name+". Base price ₹"+money(nextPlayer.base)+" Cr."]:["Auction completed."])],updatedAt:Date.now()};
    tx.update(ref,{auctionState:next});
   });
  }catch(e){$("multiFeedback").textContent=e.message}
