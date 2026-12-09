@@ -122,7 +122,7 @@ function render(){
  const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
  $("multiBidLeader").textContent=leader;
  $("multiBidButton").textContent="BID ₹"+money(increment(Number(state.currentPrice||0)))+" Cr";
- const allowed=state.phase==="bidding"&&p&&Date.now()<Number(state.deadlineAt||0)&&!state.highBidderUid?.includes?.(currentUser.uid)&&canAfford(team,p,increment(Number(state.currentPrice||0)));
+ const allowed=state.phase==="bidding"&&p&&Date.now()<Number(state.deadlineAt||0)&&state.highBidderUid!==currentUser.uid&&canAfford(team,p,increment(Number(state.currentPrice||0)));
  $("multiBidButton").disabled=!allowed||busy;
  $("multiPassButton").disabled=state.phase!=="bidding"||!p;
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
