@@ -34,6 +34,9 @@ function seatLabel(i){const teams=['CSK','DC','GT','KKR','LSG','MI','PBKS','RCB'
 function safe(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function listen(roomId){roomUnsub?.();roomUnsub=onSnapshot(doc(db,'rooms',roomId),snap=>{if(!snap.exists()){status('Room no longer exists');return}roomUI(roomId,snap.data())},err=>status('Connection error: '+err.message))}
 async function createPrivate(){
+ user=auth.currentUser||user;
+ if(!user)throw new Error('Firebase sign-in is still starting. Wait until the status says Connected, then try again.');
+ status('Creating your private room…');
  const roomId=code(), ref=doc(db,'rooms',roomId);
  await setDoc(ref,{roomId,visibility:'private',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex:0,joinedAt:Date.now()}},auctionState:null});
  joinRoomScreen(roomId); listen(roomId);
@@ -55,14 +58,24 @@ function joinRoomScreen(id){showLobby();$('roomPanel').classList.remove('hidden'
 async function leaveRoom(){roomUnsub?.();roomUnsub=null;activeRoom=null;$('roomPanel').classList.add('hidden');$('roomActions').classList.remove('hidden');status('Choose an online mode');}
 async function startRoom(){if(!activeRoom||activeRoom.hostUid!==user.uid)return;await updateDoc(doc(db,'rooms',activeRoom.id),{status:'auction',startedAt:serverTimestamp()});status('Room marked live. Auction engine sync is not enabled yet.');}
 async function boot(){
- try{status('Connecting to Firebase…');await signInAnonymously(auth);user=auth.currentUser;status('Connected · choose a mode')}
- catch(e){status('Firebase setup error: '+e.message);['createPrivate','joinPrivate','findPublic'].forEach(id=>$(id).disabled=true)}
+ const actions=['createPrivate','joinPrivate','findPublic'];
+ actions.forEach(id=>{if($(id))$(id).disabled=true});
+ try{
+  status('Connecting to Firebase…');
+  if(!auth.currentUser)await signInAnonymously(auth);
+  user=auth.currentUser;
+  if(!user)throw new Error('Firebase did not return a signed-in user.');
+  actions.forEach(id=>{if($(id))$(id).disabled=false});
+  status('Connected · choose a mode');
+ }catch(e){
+  status('Firebase sign-in failed ('+(e.code||'unknown')+'): '+e.message+' · Check that Anonymous sign-in is enabled.');
+ }
 }
 $('modeAI').onclick=()=>{leaveRoom();showSetup()};
 $('backToAI').onclick=()=>{leaveRoom();showSetup()};
 $('modePrivate').onclick=()=>{showLobby();$('roomActions').classList.remove('hidden')};
 $('modePublic').onclick=async()=>{showLobby();status('Finding a public room…');try{await findPublic()}catch(e){status(e.message)}};
-$('createPrivate').onclick=async()=>{try{await createPrivate()}catch(e){status(e.message)}};
+$('createPrivate').onclick=async()=>{const b=$('createPrivate');b.disabled=true;try{await createPrivate()}catch(e){const code=e.code||'unknown';status('Could not create room ('+code+'): '+e.message+(code==='permission-denied'?' · Publish the latest firestore.rules in Firebase Console → Firestore Database → Rules.':''))}finally{if(user)b.disabled=false}};
 $('joinPrivate').onclick=async()=>{try{await joinPrivate()}catch(e){status(e.message)}};
 $('findPublic').onclick=async()=>{try{status('Finding a public room…');await findPublic()}catch(e){status(e.message)}};
 $('leaveRoom').onclick=leaveRoom;
