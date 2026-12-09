@@ -140,6 +140,7 @@ const PLAYERS=[
  ['Allah Mohammad Ghazanfar','Afghanistan','BOWLER','SP1',150,'Capped'],['Arab Gul','Afghanistan','BOWLER','SP1',75,'Capped'],['Maheesh Theekshana','Sri Lanka','BOWLER','SP1',100,'Capped'],['Mujeeb Ur Rahman','Afghanistan','BOWLER','SP1',200,'Capped']
 ].map((p,i)=>{const s=OFFICIAL_PLAYER_STATS[p[0]]||[0,0,0,0];return{id:i+1,name:p[0],country:p[1],role:p[2],set:p[3],base:p[4]/100,status:p[5],testCaps:s[0],odiCaps:s[1],t20Caps:s[2],iplMatches:s[3],image:''}});
 const DHONI={id:9001,name:'MS Dhoni',country:'India',role:'WICKETKEEPER',set:'LEGEND',base:2,status:'Retired legend',testCaps:90,odiCaps:350,t20Caps:98,iplMatches:278,image:''};
+window.AUCTION_DATA={PLAYERS,DHONI,TEAMS};
 const $=id=>document.getElementById(id);
 let teams=[],pool=[],current=null,lot=0,me=null,mode='mega',timerSeconds=10,timerHandle=null,phaseHandle=null,secondsLeft=10,started=false,finished=false,log=[];
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
