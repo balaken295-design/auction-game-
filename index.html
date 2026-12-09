@@ -400,13 +400,22 @@ window.resolveAuctionPlayerPhoto=resolveAuctionPlayerPhoto;
 // Warm the portrait cache for every player without blocking auction entry.
 (async()=>{let i=0;const workers=Array.from({length:4},async()=>{while(i<PLAYERS.length){const p=PLAYERS[i++];p.image=await resolveAuctionPlayerPhoto(p);}});await Promise.all(workers);DHONI.image=await resolveAuctionPlayerPhoto(DHONI);})();
 const $=id=>document.getElementById(id);
-// Stop and mute the intro soundtrack when entering any auction room.
+// Intro starts muted for browser autoplay; a tap/click on the video enables its sound.
+let introStopped=false;
+const introFrame=$('introVideo');
+const introOrigin='https://www.youtube-nocookie.com';
+function introCommand(func,args=[]){
+ if(introFrame?.contentWindow)introFrame.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),introOrigin);
+}
+$('introVideo')?.closest('.hero-video-only')?.addEventListener('click',()=>{
+ if(introStopped)return;
+ introCommand('unMute');
+ introCommand('setVolume',[100]);
+});
 window.stopIntroVideo=()=>{
- const frame=$('introVideo');
- if(!frame?.contentWindow)return;
- const origin='https://www.youtube-nocookie.com';
- frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'mute',args:[]}),origin);
- frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),origin);
+ introStopped=true;
+ introCommand('mute');
+ introCommand('pauseVideo');
 };
 let teams=[],pool=[],current=null,lot=0,me=null,mode='mega',timerSeconds=10,timerHandle=null,phaseHandle=null,secondsLeft=10,started=false,finished=false,log=[];
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
