@@ -180,9 +180,8 @@ function render(){
  $("multiPlayerName").textContent=p?.name||"Auction completed";
  $("multiPlayerMeta").textContent=p?[p.role,p.country,p.status].filter(Boolean).join(" · ")+" · Base ₹"+money(p.base)+" Cr":"All players have been auctioned.";
  $("multiPlayerStats").innerHTML=p?[["TEST",p.testCaps],["ODI",p.odiCaps],["T20I",p.t20Caps],["IPL MATCHES",p.iplMatches]].map(x=>`<div class="player-stat"><b>${Number(x[1]||0)}</b><small>${x[0]}</small></div>`).join(""):"";
- $("multiLastTeam").textContent="LAST IPL TEAM · "+(p?.lastIplTeam||"Not listed");
- if(p)loadPlayerPhoto(p);
- $("multiAvatar").textContent=p?.name?.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()||"🏆";
+ $("multiLastTeam").textContent="LAST IPL TEAM (2026) · "+(p?.lastIplTeam||"Not listed");
+ if(p)loadPlayerPhoto(p);else $("multiAvatar").textContent="🏆";
  $("multiPrice").textContent=p?"₹"+money(state.currentPrice)+" Cr":"AUCTION CLOSED";
  const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
  $("multiBidLeader").textContent=leader;
