@@ -6,12 +6,14 @@ import {
 let db=null;
 function ensureDb(){if(!db)db=getFirestore(getApp());return db;}
 const $=id=>document.getElementById(id);
-let stop=null, clock=null, roomId=null, currentUser=null, latestRoom=null, latestState=null, busy=false;
+let stop=null, clock=null, roomId=null, currentUser=null, latestRoom=null, latestState=null, busy=false, serverOffsetMs=0;
 const FRANCHISES=(window.AUCTION_DATA?.TEAMS||[]);
 const teamForSeat=i=>({franchise:FRANCHISES[Math.floor(i/3)]?.id||"TEAM",slot:i%3+1});
 const money=n=>Number(n||0).toFixed(2);
 const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const increment=p=>Math.round((p+(p<1?.05:p<2?.1:p<5?.2:.25))*100)/100;
+const serverNowMs=()=>Date.now()+serverOffsetMs;
+const deadlineMs=s=>{const start=s?.timerStartedAt?.toMillis?s.timerStartedAt.toMillis():Number(s?.timerStartedAt||0);return start+Number(s?.durationMs||Number(s?.timerSeconds||10)*1000)};
 const shuffle=a=>{const x=a.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x};
 const teamLabel=i=>{const x=teamForSeat(i);return x.franchise+" "+x.slot};
 const memberFor=(state,uid)=>Object.values(state.members||{}).find(m=>m.uid===uid);
@@ -36,7 +38,7 @@ function makeInitialState(format){
  return {
   version:1,format,phase:"bidding",players,currentIndex:0,currentPlayer:players[0],
   currentPrice:Number(players[0]?.base||0),highBidderUid:null,highBidderTeam:null,
-  timerSeconds:10,deadlineAt:Date.now()+10000,passedUids:[],teams,log:["Auction started. "+players.length+" players are in the auction pool."],
+  timerSeconds:10,timerStartedAt:null,durationMs:10000,serverNow:null,passedUids:[],teams,log:["Auction started. "+players.length+" players are in the auction pool."],
   updatedAt:Date.now()
  };
 }
@@ -122,7 +124,7 @@ function render(){
  const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
  $("multiBidLeader").textContent=leader;
  $("multiBidButton").textContent="BID ₹"+money(increment(Number(state.currentPrice||0)))+" Cr";
- const allowed=state.phase==="bidding"&&p&&Date.now()<Number(state.deadlineAt||0)&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,increment(Number(state.currentPrice||0)));
+ const allowed=state.phase==="bidding"&&p&&serverNowMs()<deadlineMs(state)&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,increment(Number(state.currentPrice||0)));
  $("multiBidButton").disabled=!allowed||busy;
  $("multiPassButton").disabled=state.phase!=="bidding"||!p;
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
@@ -136,7 +138,7 @@ function updateClock(){
  if(!latestState)return;
  if(latestState.phase==="paused"){$("multiCountdown").textContent="PAUSED";return}
  if(latestState.phase==="completed"){$("multiCountdown").textContent="00:00";return}
- const left=Math.max(0,Number(latestState.deadlineAt||0)-Date.now());
+ const left=Math.max(0,deadlineMs(latestState)-serverNowMs());
  $("multiCountdown").textContent="00:"+String(Math.ceil(left/1000)).padStart(2,"0");
  if(left<=0&&isHost()&&!busy)settleLot(false);
 }
@@ -162,10 +164,10 @@ async function placeBid(){
    if(!m)throw new Error("You are no longer a member of this room.");
    if(room.status!=="auction"||!state||state.phase!=="bidding")throw new Error("Bidding is not open.");
    if((state.passedUids||[]).includes(currentUser.uid))throw new Error("You have passed on this player.");
-   if(Date.now()>=Number(state.deadlineAt||0))throw new Error("The timer has expired. Wait for the next player.");
+   if(serverNowMs()>=deadlineMs(state))throw new Error("The timer has expired. Wait for the next player.");
    const team=state.teams[m.seatIndex],p=state.currentPlayer,amount=increment(Number(state.currentPrice||0));
    if(!canAfford(team,p,amount))throw new Error("Your franchise cannot afford this bid or has no eligible squad slot.");
-   const next={...state,currentPrice:amount,highBidderUid:currentUser.uid,highBidderTeam:team.id,deadlineAt:Date.now()+Number(state.timerSeconds||10)*1000,log:[...(state.log||[]).slice(-35),team.id+" bids ₹"+money(amount)+" Cr for "+p.name+"."],updatedAt:Date.now()};
+   const next={...state,currentPrice:amount,highBidderUid:currentUser.uid,highBidderTeam:team.id,timerStartedAt:serverTimestamp(),durationMs:Number(state.timerSeconds||10)*1000,serverNow:serverTimestamp(),log:[...(state.log||[]).slice(-35),team.id+" bids ₹"+money(amount)+" Cr for "+p.name+"."],updatedAt:Date.now()};
    tx.update(ref,{auctionState:next});
   });
   $("multiFeedback").textContent="Your bid was accepted.";
@@ -191,7 +193,7 @@ async function passOnPlayer(){
 }
 async function settleLot(force){
  if(!isHost()||busy||!latestState||latestState.phase!=="bidding")return;
- if(!force&&Date.now()<Number(latestState.deadlineAt||0))return;
+ if(!force&&serverNowMs()<deadlineMs(latestState))return;
  busy=true;
  try{
   const ref=doc(db,"rooms",roomId);
@@ -199,7 +201,7 @@ async function settleLot(force){
    const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
    const room=snap.data(),s=room.auctionState;
    if(room.hostUid!==currentUser.uid||!s||s.phase!=="bidding")return;
-   if(!force&&Date.now()<Number(s.deadlineAt||0))return;
+   if(!force&&serverNowMs()<deadlineMs(s))return;
    const p=s.currentPlayer,teams=s.teams.map(t=>({...t,squad:[...(t.squad||[])]}));
    let line;
    if(s.highBidderUid&&p){
@@ -211,7 +213,7 @@ async function settleLot(force){
     }else line="UNSOLD: "+p.name+" (winning team no longer eligible).";
    }else line="UNSOLD: "+(p?.name||"Player")+" — no bids.";
    const nextIndex=(s.currentIndex||0)+1,nextPlayer=s.players[nextIndex]||null;
-   const next={...s,teams,currentIndex:nextIndex,currentPlayer:nextPlayer,currentPrice:Number(nextPlayer?.base||0),highBidderUid:null,highBidderTeam:null,passedUids:[],phase:nextPlayer?"bidding":"completed",deadlineAt:nextPlayer?Date.now()+Number(s.timerSeconds||10)*1000:0,log:[...(s.log||[]).slice(-35),line,...(nextPlayer?["Next lot: "+nextPlayer.name+". Base price ₹"+money(nextPlayer.base)+" Cr."]:["Auction completed."])],updatedAt:Date.now()};
+   const next={...s,teams,currentIndex:nextIndex,currentPlayer:nextPlayer,currentPrice:Number(nextPlayer?.base||0),highBidderUid:null,highBidderTeam:null,passedUids:[],phase:nextPlayer?"bidding":"completed",timerStartedAt:nextPlayer?serverTimestamp():null,durationMs:Number(s.timerSeconds||10)*1000,serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),line,...(nextPlayer?["Next lot: "+nextPlayer.name+". Base price ₹"+money(nextPlayer.base)+" Cr."]:["Auction completed."])],updatedAt:Date.now()};
    tx.update(ref,{auctionState:next});
   });
  }catch(e){$("multiFeedback").textContent=e.message}
@@ -219,17 +221,17 @@ async function settleLot(force){
 }
 async function changeTimer(seconds){
  if(!isHost())return;
- try{await mutateState(s=>({...s,timerSeconds:seconds,deadlineAt:Date.now()+seconds*1000,log:[...(s.log||[]).slice(-35),"Host set the bidding timer to "+seconds+" seconds."]}))}catch(e){$("multiFeedback").textContent=e.message}
+ try{await mutateState(s=>({...s,timerSeconds:seconds,timerStartedAt:serverTimestamp(),durationMs:seconds*1000,serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Host set the bidding timer to "+seconds+" seconds."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 async function pauseAuction(){
- try{await mutateState(s=>({...s,phase:"paused",remainingMs:Math.max(0,Number(s.deadlineAt||0)-Date.now()),log:[...(s.log||[]).slice(-35),"Auction paused by host."]}))}catch(e){$("multiFeedback").textContent=e.message}
+ try{await mutateState(s=>({...s,phase:"paused",remainingMs:Math.max(0,deadlineMs(s)-serverNowMs()),serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Auction paused by host."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 async function resumeAuction(){
- try{await mutateState(s=>({...s,phase:"bidding",deadlineAt:Date.now()+Math.max(1000,Number(s.remainingMs||s.timerSeconds*1000)),log:[...(s.log||[]).slice(-35),"Auction resumed by host."]}))}catch(e){$("multiFeedback").textContent=e.message}
+ try{await mutateState(s=>({...s,phase:"bidding",timerStartedAt:serverTimestamp(),durationMs:Math.max(1000,Number(s.remainingMs||s.timerSeconds*1000)),serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Auction resumed by host."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 async function endAuction(){
  if(!isHost()||!confirm("End this auction for everyone?"))return;
- try{await mutateState(s=>({...s,phase:"completed",deadlineAt:0,log:[...(s.log||[]).slice(-35),"Host ended the auction."]}))}catch(e){$("multiFeedback").textContent=e.message}
+ try{await mutateState(s=>({...s,phase:"completed",timerStartedAt:null,serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Host ended the auction."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 export async function startMultiplayerAuction(id,user,format){
  ensureDb();
@@ -239,8 +241,8 @@ export async function startMultiplayerAuction(id,user,format){
   const room=snap.data();if(room.hostUid!==user.uid)throw new Error("Only the host can start the auction.");
   if(Object.keys(room.members||{}).length<1)throw new Error("At least one participant is required.");
   if(room.status!=="waiting")throw new Error("This room has already started.");
-  const auctionState=makeInitialState(format);
-  tx.update(ref,{status:"auction",startedAt:Date.now(),auctionState});
+  const auctionState={...makeInitialState(format),timerStartedAt:serverTimestamp(),serverNow:serverTimestamp()};
+  tx.update(ref,{status:"auction",startedAt:serverTimestamp(),auctionState});
  });
 }
 export function mountMultiplayerAuction(id,user){
@@ -251,6 +253,7 @@ export function mountMultiplayerAuction(id,user){
  stop=onSnapshot(doc(db,"rooms",id),snap=>{
   if(!snap.exists())return;
   latestRoom=snap.data();latestState=latestRoom.auctionState||null;
+  if(latestState?.serverNow?.toMillis)serverOffsetMs=latestState.serverNow.toMillis()-Date.now();
   render();updateClock();
  },err=>{const el=$("multiFeedback");if(el)el.textContent="Auction sync error: "+err.message});
  clock=setInterval(updateClock,250);
