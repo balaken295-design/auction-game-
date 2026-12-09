@@ -33,7 +33,7 @@ function processAuctionVoice(state){
  const freshLines=previousIndex>=0?logs.slice(previousIndex+1):logs.slice(-1);
  for(const line of freshLines){
   if(!line)continue;
-  if(/ bids ₹/i.test(line))speakArena(line.replace(/₹/g,'').replace(/Cr\./g,'crore.'));
+  if(/ bids ₹/i.test(line))speakArena('New bidder! '+line.replace(/ bids ₹/i,' bids ').replace(/₹/g,'').replace(/Cr\./g,'crore.')+' Any advance?');
   else if(line.startsWith('SOLD:'))speakArena('SOLD! '+line.replace(/^SOLD:\s*/,'').replace(/₹/g,'').replace(/Cr\./g,'crore.'));
   else if(line.startsWith('UNSOLD:'))speakArena('UNSOLD! '+line.replace(/^UNSOLD:\s*/,''));
   else if(/Going once/i.test(line))speakArena('Going once!');
@@ -202,7 +202,7 @@ function updateClock(){
  $("multiCountdown").textContent="00:"+String(seconds).padStart(2,"0");
  if(seconds<=3&&seconds>=1&&seconds!==lastCountdownMark){
   lastCountdownMark=seconds;
-  speakArena(seconds===3?"Going once!":seconds===2?"Going twice!":"Going thrice!");
+  speakArena(seconds===3?"Going once!":seconds===2?"Going twice!":"Going thrice! Final call!");
  }
  if(seconds>3)lastCountdownMark=0;
  if(left<=0&&isHost()&&!busy)settleLot(false);
@@ -321,7 +321,7 @@ export function mountMultiplayerAuction(id,user){
   if(latestState?.serverNow?.toMillis)serverOffsetMs=latestState.serverNow.toMillis()-Date.now();
   render();processAuctionVoice(latestState);updateClock();
  },err=>{const el=$("multiFeedback");if(el)el.textContent="Auction sync error: "+err.message});
- clock=setInterval(updateClock,250);
+ clock=setInterval(updateClock,100);
 }
 export function unmountMultiplayerAuction(){
  stop?.();stop=null;clearInterval(clock);clock=null;latestRoom=null;latestState=null;
