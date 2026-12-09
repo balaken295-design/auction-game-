@@ -81,6 +81,30 @@ header{height:76px;padding:0 clamp(18px,5vw,72px)}
 #playerAvatar{box-shadow:0 0 0 7px #f5bd4f16,0 12px 28px #0008}
 #soundButton.active{border-color:#d7aa4e;color:#f5d58f;background:#332a1c}
 @media(max-width:600px){.stage:before{inset:20% 3% 13%;border-width:9px}.stage:after{left:2%;right:2%;height:80px}.auction-card{transform:translateZ(25px)}}
+
+/* Mobile-first online room controls: generous touch targets and no clipped actions */
+button,select,input{touch-action:manipulation}
+#onlineLobby{width:100%;min-width:0;overflow:visible;scroll-margin-top:76px}
+#roomActions{width:100%;min-width:0}
+#roomActions .field{width:100%;min-width:0}
+#roomActions input,#roomActions select{width:100%;min-width:0;min-height:48px;font-size:16px}
+#roomActions .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#roomActions .grid>.panel{min-width:0}
+#roomActions button{min-height:48px;white-space:normal}
+#onlineStatus{min-height:24px;overflow-wrap:anywhere}
+@media(max-width:600px){
+ #onlineLobby{padding:16px 12px}
+ #roomActions .grid{grid-template-columns:minmax(0,1fr)}
+ #roomActions .grid>.panel{padding:14px}
+ #roomActions .grid>.panel button{width:100%}
+ #roomActions>p button{margin:5px 5px 5px 0}
+ #roomActions>p{display:flex;flex-wrap:wrap;gap:8px}
+ #roomActions>p button{flex:1 1 145px}
+ #roomPanel{min-width:0}
+ #roomMembers{display:flex;flex-wrap:wrap}
+ #roomSeats{max-height:40vh!important;overflow:auto!important;-webkit-overflow-scrolling:touch}
+}
+
 </style></head>
 <body>
 <header><div class="brand"><div class="brand-mark">🏏</div> AUCTION ARENA <span style="color:var(--gold)">27</span></div><div class="pill" id="modeBadge">COMPUTER AUCTION</div></header>
