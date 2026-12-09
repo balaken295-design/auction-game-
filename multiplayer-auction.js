@@ -11,7 +11,7 @@ let voiceEnabled=false,lastVoicePlayer='',lastVoiceLog='',lastCountdownMark=0,ph
 const playerPhotoCache=new Map();
 function speakArena(line){
  if(!voiceEnabled||!('speechSynthesis' in window))return;
- window.speechSynthesis.cancel();
+ // Queue calls in order: SOLD/UNSOLD must finish before the next lot intro.
  const utterance=new SpeechSynthesisUtterance(line);
  utterance.lang='en-IN';utterance.rate=.91;utterance.pitch=.82;utterance.volume=1;
  const voices=window.speechSynthesis.getVoices();
@@ -28,12 +28,18 @@ function enableArenaVoice(){
 }
 function processAuctionVoice(state){
  if(!state)return;
- const line=(state.log||[]).slice(-1)[0]||'';
- if(line&&line!==lastVoiceLog){
-  lastVoiceLog=line;
+ const logs=state.log||[];
+ const previousIndex=lastVoiceLog?logs.lastIndexOf(lastVoiceLog):-1;
+ const freshLines=previousIndex>=0?logs.slice(previousIndex+1):logs.slice(-1);
+ for(const line of freshLines){
+  if(!line)continue;
   if(/ bids ₹/i.test(line))speakArena(line.replace(/₹/g,'').replace(/Cr\./g,'crore.'));
-  else if(line.startsWith('SOLD:'))speakArena('Sold! '+line.replace(/^SOLD:\s*/,'').replace(/₹/g,'').replace(/Cr\./g,'crore.'));
-  else if(line.startsWith('UNSOLD:'))speakArena('Unsold. '+line.replace(/^UNSOLD:\s*/,''));
+  else if(line.startsWith('SOLD:'))speakArena('SOLD! '+line.replace(/^SOLD:\s*/,'').replace(/₹/g,'').replace(/Cr\./g,'crore.'));
+  else if(line.startsWith('UNSOLD:'))speakArena('UNSOLD! '+line.replace(/^UNSOLD:\s*/,''));
+  else if(/Going once/i.test(line))speakArena('Going once!');
+  else if(/Going twice/i.test(line))speakArena('Going twice!');
+  else if(/Going thrice/i.test(line))speakArena('Going thrice!');
+  lastVoiceLog=line;
  }
  const player=state.currentPlayer;
  if(player?.name&&player.name!==lastVoicePlayer){
@@ -70,6 +76,7 @@ const serverNowMs=()=>Date.now()+serverOffsetMs;
 const deadlineMs=s=>{const start=s?.timerStartedAt?.toMillis?s.timerStartedAt.toMillis():Number(s?.timerStartedAt||0);return start+Number(s?.durationMs||Number(s?.timerSeconds||10)*1000)};
 const shuffle=a=>{const x=a.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x};
 const teamLabel=i=>{const x=teamForSeat(i);return x.franchise+" "+x.slot};
+const paddleColor=franchise=>({CSK:"#f5c542",DC:"#4b9cf5",GT:"#7d8798",KKR:"#c5a3ff",LSG:"#54c9c2",MI:"#3b82f6",PBKS:"#ed5555",RCB:"#e34d4d",RR:"#ed8ac5",SRH:"#f28b38"}[franchise]||"#d6b46a");
 const memberFor=(state,uid)=>Object.values(state.members||{}).find(m=>m.uid===uid);
 function initialTeams(format){
  const result=[];
@@ -181,7 +188,7 @@ function render(){
  $("multiPurse").textContent="₹"+money(team?.purse)+" Cr";
  $("multiSlots").textContent=(team?.squad?.length||0)+" / "+(team?.maxSlots||25);
  const activeSeat=state.highBidderUid?latestRoom?.members?.[state.highBidderUid]?.seatIndex:null;
- $("multiStandings").innerHTML=Array.from({length:10},(_,f)=>{const franchise=FRANCHISES[f]?.id||"TEAM";return '<section class="multi-franchise-group"><header><b>'+escapeHtml(franchise)+'</b><small>FRANCHISE</small></header><div class="multi-franchise-seats">'+[0,1,2].map(slot=>{const index=f*3+slot,t=state.teams?.[index],member=Object.values(latestRoom?.members||{}).find(x=>x.seatIndex===index),active=activeSeat===index;return '<article class="multi-seat-card '+(active?'active-bid':'')+' '+(member?'occupied':'open')+'"><div class="multi-seat-top"><b>'+escapeHtml(franchise)+' '+(slot+1)+'</b><span>'+(active?'🔴 LIVE':member?'● JOINED':'○ OPEN')+'</span></div><strong class="multi-seat-purse">₹'+money(t?.purse)+' Cr</strong><small>'+(t?.squad?.length||0)+' / '+(t?.maxSlots||25)+' PLAYERS</small><div class="multi-seat-progress"><i style="width:'+Math.min(100,((t?.squad?.length||0)/(t?.maxSlots||25))*100)+'%"></i></div><div class="multi-seat-last">'+(t?.squad?.length?'Last buy: '+escapeHtml(t.squad[t.squad.length-1].name):member?escapeHtml(member.name):'Waiting for player')+'</div></article>'}).join("")+'</div></section>'}).join("");
+ $("multiStandings").innerHTML=Array.from({length:10},(_,f)=>{const franchise=FRANCHISES[f]?.id||"TEAM";return '<section class="multi-franchise-group"><header><b>'+escapeHtml(franchise)+'</b><small>FRANCHISE</small></header><div class="multi-franchise-seats">'+[0,1,2].map(slot=>{const index=f*3+slot,t=state.teams?.[index],member=Object.values(latestRoom?.members||{}).find(x=>x.seatIndex===index),active=activeSeat===index;return '<article class="multi-seat-card '+(active?'active-bid':'')+' '+(member?'occupied':'open')+'"><div class="multi-seat-top"><b>'+escapeHtml(franchise)+' '+(slot+1)+'</b><span>'+(active?'🔴 LIVE':member?'● JOINED':'○ OPEN')+'</span></div><div class="multi-paddle-stage"><div class="multi-paddle '+(active?'raised':'')+'" style="--paddle-color:'+paddleColor(franchise)+'" aria-label="'+escapeHtml(franchise)+' '+(slot+1)+' '+(active?'paddle raised':'paddle down')+'"><span>'+escapeHtml(franchise)+'</span></div><small>'+(active?'BID RAISED':'PADDLE DOWN')+'</small></div><strong class="multi-seat-purse">₹'+money(t?.purse)+' Cr</strong><small>'+(t?.squad?.length||0)+' / '+(t?.maxSlots||25)+' PLAYERS</small><div class="multi-seat-progress"><i style="width:'+Math.min(100,((t?.squad?.length||0)/(t?.maxSlots||25))*100)+'%"></i></div><div class="multi-seat-last">'+(t?.squad?.length?'Last buy: '+escapeHtml(t.squad[t.squad.length-1].name):member?escapeHtml(member.name):'Waiting for player')+'</div></article>'}).join("")+'</div></section>'}).join("");
  $("multiParticipants").innerHTML=Object.values(latestRoom?.members||{}).map(x=>'<span class="member-chip">'+escapeHtml(x.name)+' · '+escapeHtml(teamLabel(x.seatIndex))+'</span>').join("");
  $("multiLog").innerHTML=(state.log||[]).slice().reverse().map(x=>'<div>'+escapeHtml(x)+'</div>').join("");
  if(state.phase==="completed"){$("multiFeedback").textContent="Auction completed.";$("multiBidButton").disabled=true}
