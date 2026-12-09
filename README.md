@@ -38,3 +38,9 @@ Open `index.html` in a modern browser, or deploy the repository as a static site
 - [TATA IPL 2027 official auction list PDF (3 December 2026)](https://www.iplt20.com/cms/files/jot2qw8s50z1/1C2rzkzPKzoAooxX6DUxJ2/98f575a1549feb25c4834476e1cfd4cb/TATA_IPL_2027_Auction_List_3rd_December.pdf)
 - [IPL 2027 auction shortlist announcement](https://www.iplt20.com/news/article/tata-ipl-2027-player-auction-list-announced)
 - [IPL 2027 auction register and franchise purse/slot advisory](https://www.iplt20.com/news/article/1-220-players-feature-on-auction-register-for-tata-ipl-2027-player-auction)
+
+
+## Player-card data (official auction register)
+The current featured 31-player set now displays official Test, ODI and T20I cap counts and IPL appearances from the BCCI/IPL 2027 auction register dated 3 December 2026. These are appearance/cap counts, not batting or bowling performance totals. A blank source value is represented as zero only for the displayed cap/appearance count. Career runs, batting average, strike rate, wickets and economy are not fabricated and are not yet available in this build.
+
+Official source: https://www.iplt20.com/cms/files/jot2qw8s50z1/1C2rzkzPKzoAooxX6DUxJ2/98f575a1549feb25c4834476e1cfd4cb/TATA_IPL_2027_Auction_List_3rd_December.pdf
