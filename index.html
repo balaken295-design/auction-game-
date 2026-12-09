@@ -282,6 +282,8 @@ button,select,input{touch-action:manipulation}
  .hero.hero-video-only:before,.hero.hero-video-only:after{display:none!important;content:none!important}
  .hero.hero-video-only .hero-video-bg{position:absolute!important;inset:0!important;z-index:1!important;opacity:1!important}
  .hero.hero-video-only .hero-video-bg iframe{opacity:1!important;filter:none!important}
+ .hero.instagram-hero .hero-video-bg{display:flex!important;align-items:center!important;justify-content:center!important;background:#080d18!important}
+ .hero.instagram-hero .hero-video-bg iframe{position:absolute!important;left:50%!important;top:0!important;transform:translateX(-50%)!important;width:min(100%,430px)!important;height:100%!important;min-width:0!important;min-height:0!important;border:0!important;background:#080d18!important}
  .hero.hero-video-only>div:not(.hero-video-bg){display:none!important}
  @media(max-width:600px){.hero.hero-video-only{min-height:220px!important;height:58vw!important;border-radius:12px!important;margin-bottom:18px!important}.hero.hero-video-only .hero-video-bg iframe{opacity:1!important}}
 </style></head>
@@ -289,7 +291,7 @@ button,select,input{touch-action:manipulation}
 <header><div class="brand"><div class="brand-mark">🏏</div> AUCTION ARENA <span style="color:var(--gold)">27</span></div><div class="pill" id="modeBadge">COMPUTER AUCTION</div></header>
 <main class="wrap">
 <section id="setup">
- <div class="hero hero-video-only"><div class="hero-video-bg" aria-hidden="true"><iframe id="introVideo" src="https://www.youtube-nocookie.com/embed/529XqMopjxw?autoplay=1&mute=1&loop=1&playlist=529XqMopjxw&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=https%3A%2F%2Fauction-game-gilt.vercel.app" title="IPL Auction Arena introduction background video" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div><button type="button" class="intro-audio-toggle" id="introAudioToggle" aria-pressed="false">UNMUTE</button></div>
+ <div class="hero hero-video-only instagram-hero"><div class="hero-video-bg"><iframe id="introVideo" src="https://www.instagram.com/reel/DfuFKhGTuDg/embed" title="IPL Auction Arena Instagram Reel" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>
  <section class="panel" id="modePicker" style="margin-bottom:18px">
  <div class="eyebrow">CHOOSE YOUR GAME MODE</div><h2>How do you want to play?</h2>
  <div class="grid" style="margin-top:14px">
@@ -404,32 +406,13 @@ window.resolveAuctionPlayerPhoto=resolveAuctionPlayerPhoto;
 // Warm the portrait cache for every player without blocking auction entry.
 (async()=>{let i=0;const workers=Array.from({length:4},async()=>{while(i<PLAYERS.length){const p=PLAYERS[i++];p.image=await resolveAuctionPlayerPhoto(p);}});await Promise.all(workers);DHONI.image=await resolveAuctionPlayerPhoto(DHONI);})();
 const $=id=>document.getElementById(id);
-// Intro autoplays muted; the dedicated button controls sound without restarting playback.
-let introStopped=false,introIsMuted=true;
-const introFrame=$('introVideo'),introAudioToggle=$('introAudioToggle');
-const introOrigin='https://www.youtube-nocookie.com';
-function introCommand(func,args=[]){
- if(introFrame?.contentWindow)introFrame.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),introOrigin);
-}
-function renderIntroAudioToggle(){
- if(!introAudioToggle)return;
- introAudioToggle.textContent=introIsMuted?'UNMUTE':'MUTE';
- introAudioToggle.setAttribute('aria-pressed',String(!introIsMuted));
-}
-introAudioToggle?.addEventListener('click',event=>{
- event.stopPropagation();
- if(introStopped)return;
- introIsMuted=!introIsMuted;
- if(introIsMuted)introCommand('mute');
- else{introCommand('unMute');introCommand('setVolume',[100]);}
- renderIntroAudioToggle();
-});
+// Instagram Reel is embedded in the landing video panel. Stop it on auction entry.
+let introStopped=false;
+const introFrame=$('introVideo');
 window.stopIntroVideo=()=>{
+ if(introStopped)return;
  introStopped=true;
- introIsMuted=true;
- introCommand('mute');
- introCommand('pauseVideo');
- renderIntroAudioToggle();
+ if(introFrame)introFrame.src='about:blank';
 };
 let teams=[],pool=[],current=null,lot=0,me=null,mode='mega',timerSeconds=10,timerHandle=null,phaseHandle=null,secondsLeft=10,started=false,finished=false,log=[];
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
