@@ -1,4 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { mountMultiplayerAuction, unmountMultiplayerAuction, startMultiplayerAuction } from "./multiplayer-auction.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, onSnapshot, runTransaction, serverTimestamp, query, where, getDocs, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -54,9 +55,9 @@ async function findPublic(){
  if(!selected){selected=code();await setDoc(doc(db,'rooms',selected),{roomId:selected,visibility:'public',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex:0,joinedAt:Date.now()}},auctionState:null});}
  joinRoomScreen(selected);listen(selected);
 }
-function joinRoomScreen(id){showLobby();$('roomPanel').classList.remove('hidden');$('roomActions').classList.add('hidden');$('roomCodeValue').textContent=id}
-async function leaveRoom(){roomUnsub?.();roomUnsub=null;activeRoom=null;$('roomPanel').classList.add('hidden');$('roomActions').classList.remove('hidden');status('Choose an online mode');}
-async function startRoom(){if(!activeRoom||activeRoom.hostUid!==user.uid)return;await updateDoc(doc(db,'rooms',activeRoom.id),{status:'auction',startedAt:serverTimestamp()});status('Room marked live. Auction engine sync is not enabled yet.');}
+function joinRoomScreen(id){showLobby();$('roomPanel').classList.remove('hidden');$('roomActions').classList.add('hidden');$('roomCodeValue').textContent=id;mountMultiplayerAuction(id,user)}
+async function leaveRoom(){roomUnsub?.();roomUnsub=null;unmountMultiplayerAuction();activeRoom=null;$('roomPanel').classList.add('hidden');$('roomActions').classList.remove('hidden');status('Choose an online mode');}
+async function startRoom(){if(!activeRoom||activeRoom.hostUid!==user.uid)return;await startMultiplayerAuction(activeRoom.id,user,activeRoom.format||format());status('Live multiplayer auction started.');}
 async function boot(){
  const actions=['createPrivate','joinPrivate','findPublic'];
  actions.forEach(id=>{if($(id))$(id).disabled=true});
