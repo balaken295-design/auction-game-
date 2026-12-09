@@ -105,6 +105,71 @@ button,select,input{touch-action:manipulation}
  #roomSeats{max-height:40vh!important;overflow:auto!important;-webkit-overflow-scrolling:touch}
 }
 
+
+/* Broadcast-style multiplayer arena and complete 30-seat franchise wall */
+.multi-live-board{margin-top:18px;display:grid;gap:18px;min-width:0}
+.multi-board-heading{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:4px 2px}
+.multi-board-heading h2{font:800 clamp(24px,3vw,34px)/1 'Barlow Condensed';letter-spacing:.5px;margin:5px 0}
+.multi-board-heading p{color:var(--muted);font-size:12px;line-height:1.5;margin:5px 0 0}
+.multi-lot-chip{padding:10px 16px;border:1px solid #d5a74e88;border-radius:12px;background:linear-gradient(135deg,#3a2c18,#111a2b);color:#f6d58c;font:800 18px 'Barlow Condensed';white-space:nowrap}
+.multi-arena-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:15px;align-items:start}
+.multi-arena-stage{min-width:0;position:relative;overflow:hidden;isolation:isolate;perspective:1200px;border:1px solid #b88c4b77;border-radius:22px;padding:clamp(14px,2.2vw,26px);background:radial-gradient(ellipse at 50% 75%,#236e4c 0,#103d31 34%,#0b2029 70%,#0a1321 100%);box-shadow:inset 0 0 90px #0009,0 24px 55px #0007}
+.multi-arena-stage:before{content:'';position:absolute;left:5%;right:5%;bottom:-7%;height:54%;border:13px solid #b7833d;border-radius:50%;transform:rotateX(67deg);box-shadow:inset 0 0 55px #000b,0 0 0 5px #302116,0 0 35px #e6ae4d35;pointer-events:none;z-index:-1}
+.multi-stage-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.multi-arena-stage .auctioneer-calls{font-size:9px;letter-spacing:1px;color:#c7d2df;margin:10px 0 18px}
+.multi-player-walkout{display:grid;grid-template-columns:minmax(190px, .72fr) minmax(0,1.28fr);gap:clamp(15px,3vw,34px);align-items:center;max-width:850px;margin:0 auto;position:relative;z-index:1}
+.multi-player-poster{position:relative;min-width:0;padding:10px;border:1px solid #e4bd6b99;border-radius:16px;background:linear-gradient(145deg,#26364b,#0b1422 60%);box-shadow:0 20px 45px #0009,0 0 30px #dba94b20;transform:translateZ(32px)}
+.multi-poster-ribbon{position:absolute;top:20px;left:-7px;z-index:2;padding:7px 12px;background:linear-gradient(90deg,#f6d88e,#b77c2d);color:#201707;font-size:9px;font-weight:900;letter-spacing:1.4px;box-shadow:0 4px 14px #0008}
+.multi-player-photo{height:clamp(230px,28vw,350px);width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:radial-gradient(circle at 50% 25%,#516984,#1a2a40 52%,#0a1321);color:#f5d58c;font:800 58px 'Barlow Condensed';letter-spacing:3px}
+.multi-player-photo img{width:100%;height:100%;object-fit:cover;object-position:center top;border-radius:10px}
+.multi-poster-footer{text-align:center;padding:9px 2px 2px;color:#e7c987;font-size:9px;font-weight:900;letter-spacing:1.5px}
+.multi-player-info{min-width:0;transform:translateZ(24px)}
+.multi-player-info h2{font:800 clamp(30px,4vw,48px)/.98 'Barlow Condensed';margin:8px 0}
+.multi-player-info .player-stats{margin:15px 0 7px;max-width:100%}
+.multi-player-info .player-stat{background:#0a1727d9}
+.multi-player-info #multiLastTeam{margin:10px 0 14px}
+.multi-price-panel{border:1px solid #d9ad5b66;border-radius:14px;padding:12px 16px;background:linear-gradient(110deg,#302718aa,#0a1727dd);max-width:360px}
+.multi-price-panel>small,.multi-countdown-box>small{color:#e5c37d;font-size:9px;font-weight:900;letter-spacing:1.6px}
+.multi-price-panel .price{font:800 clamp(32px,4vw,44px)/1 'Barlow Condensed';margin:6px 0;color:var(--gold)}
+.multi-action-strip{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid #ffffff20;position:relative;z-index:2}
+.multi-countdown-box{min-width:100px;padding:8px 12px;border:1px solid #ffffff24;border-radius:12px;background:#071321a8;text-align:center}
+.multi-countdown-box .timer-readout{font-size:30px;line-height:1.1}
+.multi-action-strip .bidbar{justify-content:flex-end;flex:1}
+.multi-control-column{display:grid;gap:14px;min-width:0}
+.multi-control-column .panel{padding:18px}
+.multi-my-franchise{border-color:#d7ad5a66}
+.multi-my-franchise h2,.multi-host-controls h2{font:800 25px 'Barlow Condensed';margin:6px 0 12px}
+.multi-host-controls .bidbar{justify-content:flex-start;gap:7px}
+.multi-host-controls button{min-height:38px}
+.multi-team-board{padding:18px;border:1px solid #a7834d66;border-radius:20px;background:linear-gradient(145deg,#121e30,#0a1321);box-shadow:0 18px 50px #0005}
+.multi-board-legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:10px}
+.multi-board-legend span{display:flex;align-items:center;gap:6px}
+.seat-dot{width:8px;height:8px;display:inline-block;border-radius:50%;background:#66758a}
+.live-dot{background:#ff5d68;box-shadow:0 0 10px #ff5d68}
+.multi-franchise-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:15px}
+.multi-franchise-group{min-width:0;padding:10px;border:1px solid #2b3d54;border-radius:13px;background:linear-gradient(150deg,#17263a,#0a1422)}
+.multi-franchise-group>header{height:auto;position:static;padding:0 0 8px;margin:0 0 8px;border:0;border-bottom:1px solid #ffffff18;background:none;backdrop-filter:none;display:flex;justify-content:space-between;align-items:center}
+.multi-franchise-group>header b{font:800 18px 'Barlow Condensed';letter-spacing:.8px;color:#f6d58c}
+.multi-franchise-group>header small{font-size:8px;letter-spacing:1px;color:var(--muted)}
+.multi-franchise-seats{display:grid;gap:6px}
+.multi-seat-card{min-width:0;padding:8px;border-radius:9px;border:1px solid #2a3a50;background:#0a1422}
+.multi-seat-card.occupied{border-color:#3e6b60}
+.multi-seat-card.active-bid{border-color:#ff6971;background:linear-gradient(100deg,#47212a,#151a29);box-shadow:0 0 18px #ff5d682c}
+.multi-seat-top{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.multi-seat-top b,.multi-seat-card>b{font:800 12px 'Barlow Condensed';color:#f2d18a}
+.multi-seat-top span{font-size:8px;color:var(--muted);white-space:nowrap}
+.multi-seat-purse{display:block;font:800 19px 'Barlow Condensed';color:#f6f7fb;margin:4px 0 0}
+.multi-seat-card>small{font-size:8px;letter-spacing:.8px;color:var(--muted)}
+.multi-seat-progress{height:4px;border-radius:8px;background:#26374c;overflow:hidden;margin:6px 0}
+.multi-seat-progress i{display:block;height:100%;background:linear-gradient(90deg,#d59b3d,#f7d78b);border-radius:8px}
+.multi-seat-last{font-size:9px;color:#aebdd0;line-height:1.35;min-height:12px;overflow-wrap:anywhere}
+.multi-history-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+.multi-history-grid>.panel{min-width:0}
+.multi-history-grid .log{max-height:260px}
+@media(max-width:1150px){.multi-franchise-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.multi-arena-layout{grid-template-columns:minmax(0,1fr) 270px}}
+@media(max-width:850px){.multi-arena-layout{grid-template-columns:1fr}.multi-control-column{grid-template-columns:repeat(2,minmax(0,1fr))}.multi-franchise-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.multi-live-board{gap:12px}.multi-arena-stage{padding:13px;border-radius:15px}.multi-player-walkout{grid-template-columns:1fr;gap:14px}.multi-player-poster{max-width:260px;width:100%;margin:0 auto}.multi-player-photo{height:250px}.multi-player-info{text-align:center}.multi-player-info .player-stats{margin:12px auto}.multi-price-panel{margin:0 auto}.multi-action-strip{justify-content:center}.multi-action-strip .bidbar{justify-content:center;width:100%}.multi-action-strip .bidbar button{flex:1 1 125px}.multi-control-column{grid-template-columns:1fr}.multi-franchise-grid{grid-template-columns:1fr}.multi-franchise-seats{grid-template-columns:repeat(3,minmax(0,1fr))}.multi-seat-card{padding:7px 5px}.multi-seat-top{display:block}.multi-seat-top span{display:block;margin-top:3px}.multi-team-board{padding:12px}.multi-history-grid{grid-template-columns:1fr}.multi-board-heading h2{font-size:27px}}
+
 </style></head>
 <body>
 <header><div class="brand"><div class="brand-mark">🏏</div> AUCTION ARENA <span style="color:var(--gold)">27</span></div><div class="pill" id="modeBadge">COMPUTER AUCTION</div></header>
