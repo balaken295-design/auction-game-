@@ -302,19 +302,6 @@ async function endAuction(){
  if(!isHost()||!confirm("End this auction for everyone?"))return;
  try{await mutateState(s=>({...s,phase:"completed",timerStartedAt:null,serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Host ended the auction."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
-/* Multiplayer 3D stage */
-.multi-arena-stage{position:relative;overflow:hidden;isolation:isolate;perspective:1200px;transform-style:preserve-3d;background:radial-gradient(ellipse at 50% 58%,#1d7652 0,#104533 30%,#0b2630 58%,#0b1424 82%);border:1px solid #9b783d66;box-shadow:inset 0 0 80px #0009,0 22px 60px #0007}
-.multi-arena-stage:before{content:'';position:absolute;inset:17% 12% 10%;border:13px solid #b7833d;border-radius:50%;transform:rotateX(64deg) translateZ(-30px);box-shadow:inset 0 0 45px #000b,0 0 0 5px #342319,0 0 34px #e6ae4d35;pointer-events:none}
-.multi-arena-stage:after{content:'';position:absolute;left:8%;right:8%;bottom:3%;height:100px;border-radius:50%;background:radial-gradient(ellipse,#2d805d 0,#15533f 42%,#0c2926 70%,transparent 72%);border:2px solid #d7a65366;box-shadow:0 18px 35px #0008;transform:rotateX(68deg) translateZ(-18px);pointer-events:none}
-.multi-arena-stage>*{position:relative;z-index:1}
-.multi-stage-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.multi-arena-stage .avatar{box-shadow:0 0 0 7px #f5bd4f16,0 12px 28px #0008;transform:translateZ(42px)}
-.multi-arena-stage h2,.multi-arena-stage .price,.multi-arena-stage .player-stats,.multi-arena-stage .timer-readout{transform:translateZ(36px)}
-.multi-arena-stage .player-stats{margin-left:auto;margin-right:auto}
-.multi-arena-stage .bidbar{transform:translateZ(38px)}
-.multi-arena-stage .avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
-@media(max-width:600px){.multi-arena-stage:before{inset:19% 2% 12%;border-width:8px}.multi-arena-stage:after{left:1%;right:1%;height:75px}.multi-stage-top{justify-content:center}}
-
 export async function startMultiplayerAuction(id,user,format){
  ensureDb();
  const ref=doc(db,"rooms",id);
