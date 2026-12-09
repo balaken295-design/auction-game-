@@ -17,7 +17,10 @@ let user=null, roomUnsub=null, activeRoom=null;
 const $=id=>document.getElementById(id);
 const status=(s)=>{const el=$('onlineStatus');if(el)el.textContent=s};
 const code=()=>Math.random().toString(36).slice(2,8).toUpperCase();
-const name=()=>($('playerNameInput')?.value.trim()||'Player').slice(0,20);
+const name=()=>( $('onlinePlayerName')?.value.trim() || $('playerNameInput')?.value.trim() || 'Player').slice(0,20);
+const franchiseCodes=['CSK','DC','GT','KKR','LSG','MI','PBKS','RCB','RR','SRH'];
+function selectedFranchise(){const value=$('onlineTeamChoice')?.value;if(!franchiseCodes.includes(value))throw new Error('Choose your franchise before creating or joining a room.');return value;}
+function chooseSeat(members,franchise){const base=franchiseCodes.indexOf(franchise)*3;for(let i=base;i<base+3;i++)if(!Object.values(members||{}).some(m=>m.seatIndex===i))return i;throw new Error(franchise+' already has three participants. Choose another franchise.');}
 const format=()=> $('auctionModeOnline')?.value || 'mega';
 function showLobby(){ $('onlineLobby')?.classList.remove('hidden'); $('aiSetupGrid')?.classList.add('hidden'); }
 function showSetup(){ $('onlineLobby')?.classList.add('hidden'); $('aiSetupGrid')?.classList.remove('hidden'); }
@@ -38,21 +41,21 @@ async function createPrivate(){
  user=auth.currentUser||user;
  if(!user)throw new Error('Firebase sign-in is still starting. Wait until the status says Connected, then try again.');
  status('Creating your private room…');
- const roomId=code(), ref=doc(db,'rooms',roomId);
- await setDoc(ref,{roomId,visibility:'private',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex:0,joinedAt:Date.now()}},auctionState:null});
+ const roomId=code(), ref=doc(db,'rooms',roomId),seatIndex=chooseSeat({},selectedFranchise());
+ await setDoc(ref,{roomId,visibility:'private',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()}},auctionState:null});
  joinRoomScreen(roomId); listen(roomId);
 }
 async function joinPrivate(){
- const roomId=$('joinRoomCode').value.trim().toUpperCase();
+ const roomId=$('joinRoomCode').value.trim().toUpperCase(),franchise=selectedFranchise();
  if(!/^[A-Z0-9]{6}$/.test(roomId))throw new Error('Enter the 6-character room ID.');
- await runTransaction(db,async tx=>{const ref=doc(db,'rooms',roomId),snap=await tx.get(ref);if(!snap.exists())throw new Error('Room not found. Check the ID.');const d=snap.data();if(d.status!=='waiting')throw new Error('This auction has already started.');const members={...(d.members||{})};if(!members[user.uid]){const used=new Set(Object.values(members).map(m=>m.seatIndex));let seatIndex=Array.from({length:30},(_,i)=>i).find(i=>!used.has(i));if(seatIndex===undefined)throw new Error('Room is full (30 players).');members[user.uid]={uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()};tx.update(ref,{members});}});
+ await runTransaction(db,async tx=>{const ref=doc(db,'rooms',roomId),snap=await tx.get(ref);if(!snap.exists())throw new Error('Room not found. Check the ID.');const d=snap.data();if(d.status!=='waiting')throw new Error('This auction has already started.');const members={...(d.members||{})};if(!members[user.uid]){const seatIndex=chooseSeat(members,franchise);members[user.uid]={uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()};tx.update(ref,{members});}});
  joinRoomScreen(roomId);listen(roomId);
 }
 async function findPublic(){
  const q=query(collection(db,'rooms'),where('visibility','==','public'),where('status','==','waiting'),where('format','==',format()),limit(10));
- const found=await getDocs(q);let selected=null;
- for(const snap of found.docs){try{await runTransaction(db,async tx=>{const fresh=await tx.get(snap.ref);if(!fresh.exists()||fresh.data().status!=='waiting')throw new Error('changed');const d=fresh.data(),members={...(d.members||{})};if(members[user.uid])return;const used=new Set(Object.values(members).map(m=>m.seatIndex));const seatIndex=Array.from({length:30},(_,i)=>i).find(i=>!used.has(i));if(seatIndex===undefined)throw new Error('full');members[user.uid]={uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()};tx.update(snap.ref,{members});selected=snap.id;});if(selected)break;}catch{}}
- if(!selected){selected=code();await setDoc(doc(db,'rooms',selected),{roomId:selected,visibility:'public',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex:0,joinedAt:Date.now()}},auctionState:null});}
+ const franchise=selectedFranchise();const found=await getDocs(q);let selected=null;
+ for(const snap of found.docs){try{await runTransaction(db,async tx=>{const fresh=await tx.get(snap.ref);if(!fresh.exists()||fresh.data().status!=='waiting')throw new Error('changed');const d=fresh.data(),members={...(d.members||{})};if(members[user.uid]){selected=snap.id;return;}const seatIndex=chooseSeat(members,franchise);members[user.uid]={uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()};tx.update(snap.ref,{members});selected=snap.id;});if(selected)break;}catch{}}
+ if(!selected){selected=code();await setDoc(doc(db,'rooms',selected),{roomId:selected,visibility:'public',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex:chooseSeat({},franchise),joinedAt:Date.now()}},auctionState:null});}
  joinRoomScreen(selected);listen(selected);
 }
 function joinRoomScreen(id){showLobby();$('roomPanel').classList.remove('hidden');$('roomActions').classList.add('hidden');$('roomCodeValue').textContent=id;mountMultiplayerAuction(id,user)}
