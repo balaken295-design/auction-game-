@@ -18,8 +18,8 @@ const status=(s)=>{const el=$('onlineStatus');if(el)el.textContent=s};
 const code=()=>Math.random().toString(36).slice(2,8).toUpperCase();
 const name=()=>($('playerNameInput')?.value.trim()||'Player').slice(0,20);
 const format=()=> $('auctionModeOnline')?.value || 'mega';
-function showLobby(){ $('onlineLobby')?.classList.remove('hidden'); $('setup')?.querySelector('.grid')?.classList.add('hidden'); }
-function showSetup(){ $('onlineLobby')?.classList.add('hidden'); $('setup')?.querySelector('.grid')?.classList.remove('hidden'); }
+function showLobby(){ $('onlineLobby')?.classList.remove('hidden'); $('aiSetupGrid')?.classList.add('hidden'); }
+function showSetup(){ $('onlineLobby')?.classList.add('hidden'); $('aiSetupGrid')?.classList.remove('hidden'); }
 function roomUI(roomId,data){
  activeRoom={id:roomId,...data};
  $('roomCodeValue').textContent=roomId;
