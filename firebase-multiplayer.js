@@ -88,7 +88,7 @@ $('backToAI').onclick=()=>{leaveRoom();showSetup()};
 $('modePrivate').onclick=()=>{showLobby();$('roomActions').classList.remove('hidden')};
 $('modePublic').onclick=async()=>{showLobby();status('Finding a public room…');try{await findPublic()}catch(e){status(e.message)}};
 $('createPrivate').onclick=async()=>{const b=$('createPrivate');b.disabled=true;try{await createPrivate()}catch(e){const code=e.code||'unknown';status('Could not create room ('+code+'): '+e.message)}finally{b.disabled=false}};
-$('joinPrivate').onclick=async()=>{const b=$('joinPrivate');b.disabled=true;try{await joinPrivate()}catch(e){status('Could not join room ('+(e.code||'unknown')+'): '+e.message)}finally{b.disabled=false}};
+$('joinPrivate').onclick=async()=>{const b=$('joinPrivate');b.disabled=true;status('Joining room…');try{await joinPrivate()}catch(e){status('Could not join room ('+(e.code||'unknown')+'): '+e.message)}finally{b.disabled=false}};
 $('findPublic').onclick=async()=>{try{status('Finding a public room…');await findPublic()}catch(e){status(e.message)}};
 $('leaveRoom').onclick=leaveRoom;
 $('roomStartButton').onclick=async()=>{try{await startRoom()}catch(e){status(e.message)}};
