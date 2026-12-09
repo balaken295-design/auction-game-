@@ -171,7 +171,7 @@ button,select,input{touch-action:manipulation}
 @media(max-width:560px){.multi-live-board{gap:12px}.multi-arena-stage{padding:13px;border-radius:15px}.multi-player-walkout{grid-template-columns:1fr;gap:14px}.multi-player-poster{max-width:260px;width:100%;margin:0 auto}.multi-player-photo{height:250px}.multi-player-info{text-align:center}.multi-player-info .player-stats{margin:12px auto}.multi-price-panel{margin:0 auto}.multi-action-strip{justify-content:center}.multi-action-strip .bidbar{justify-content:center;width:100%}.multi-action-strip .bidbar button{flex:1 1 125px}.multi-control-column{grid-template-columns:1fr}.multi-franchise-grid{grid-template-columns:1fr}.multi-franchise-seats{grid-template-columns:repeat(3,minmax(0,1fr))}.multi-seat-card{padding:7px 5px}.multi-seat-top{display:block}.multi-seat-top span{display:block;margin-top:3px}.multi-team-board{padding:12px}.multi-history-grid{grid-template-columns:1fr}.multi-board-heading h2{font-size:27px}}
 
 
-/* Live auction paddles: every one of the 30 seats has its own rising team paddle */
+/* Live auction paddles: every one of the 30 seats has its own rising team paddle */\n.multi-franchise-grid.ai-bidding .multi-paddle-stage{visibility:hidden}
 .multi-paddle-stage{height:76px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;margin:3px 0 6px;position:relative;perspective:500px}
 .multi-paddle-stage:before{content:'';position:absolute;bottom:18px;width:78%;height:2px;background:linear-gradient(90deg,transparent,#d7b46a88,transparent)}
 .multi-paddle{width:43px;height:43px;border-radius:50%;display:grid;place-items:center;position:relative;z-index:1;background:radial-gradient(circle at 32% 25%,#fff8,var(--paddle-color) 32%,#151b28 100%);border:3px solid #f0d18a;box-shadow:0 4px 9px #0009,inset 0 0 0 2px #101827;transform:translateY(21px) rotateX(22deg);transform-origin:50% 100%;transition:transform .32s cubic-bezier(.2,.9,.25,1.35),filter .25s,box-shadow .25s;filter:saturate(.72) brightness(.72)}
@@ -302,18 +302,32 @@ function buildSeats(){teams=[];TEAMS.forEach(t=>{for(let n=1;n<=3;n++)teams.push
 function renderChoices(){const root=$('teamChoices');root.innerHTML='';TEAMS.forEach(t=>{const wrap=document.createElement('div');wrap.className='franchise-card';const btn=document.createElement('button');btn.className='team';btn.innerHTML='<b>'+t.id+'</b><span>'+t.name+'</span><small>3 SEATS AVAILABLE</small>';btn.onclick=()=>{root.querySelectorAll('.team').forEach(x=>x.classList.remove('active'));btn.classList.add('active');root.dataset.franchise=t.id};wrap.append(btn);root.append(wrap)})}
 renderChoices();
 function addLog(s){log.unshift(s);log=log.slice(0,40);$('auctionLog').innerHTML=log.map(x=>'<div>'+esc(x)+'</div>').join('')}
-let speechEnabled=false,lastSpokenCall='';
+let speechEnabled=false,lastSpokenCall='',selectedSoloVoiceURI='';
+function refreshSoloVoices(){
+ const select=$('soloVoiceSelect');if(!select||!('speechSynthesis'in window))return;
+ const voices=window.speechSynthesis.getVoices(),previous=selectedSoloVoiceURI||select.value;
+ select.innerHTML='';
+ voices.filter(v=>/^en(-|_)/i.test(v.lang)).forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+' ('+v.lang+')';select.append(o)});
+ if(!select.options.length)voices.forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+' ('+v.lang+')';select.append(o)});
+ const chosen=voices.find(v=>v.voiceURI===previous)||voices.find(v=>/^en-IN/i.test(v.lang))||voices.find(v=>/^en-GB/i.test(v.lang))||voices.find(v=>/^en-US/i.test(v.lang));
+ if(chosen){select.value=chosen.voiceURI;selectedSoloVoiceURI=chosen.voiceURI;}
+}
 function speakAuction(text,force=false){
  if(!speechEnabled||!('speechSynthesis'in window))return;
  if(!force&&lastSpokenCall===text)return;
  lastSpokenCall=text;
- window.speechSynthesis.cancel();
  const utterance=new SpeechSynthesisUtterance(text);
- utterance.lang='en-IN';utterance.rate=0.91;utterance.pitch=0.82;utterance.volume=1;
- const voices=window.speechSynthesis.getVoices();
- const voice=voices.find(v=>/^en-IN$/i.test(v.lang))||voices.find(v=>/^en-GB$/i.test(v.lang))||voices.find(v=>/^en-US$/i.test(v.lang));
- if(voice)utterance.voice=voice;
+ utterance.rate=.94;utterance.pitch=1;utterance.volume=1;
+ const voice=window.speechSynthesis.getVoices().find(v=>v.voiceURI===selectedSoloVoiceURI)||window.speechSynthesis.getVoices().find(v=>/^en-IN/i.test(v.lang))||window.speechSynthesis.getVoices().find(v=>/^en-GB/i.test(v.lang));
+ if(voice){utterance.voice=voice;utterance.lang=voice.lang;}else utterance.lang='en-IN';
  window.speechSynthesis.speak(utterance);
+}
+function toggleSoloVoice(){
+ if(!('speechSynthesis'in window)){ $('soundButton').textContent='VOICE NOT SUPPORTED';return;}
+ speechEnabled=!speechEnabled;
+ if(!speechEnabled)window.speechSynthesis.cancel();
+ const button=$('soundButton');button.textContent=speechEnabled?'🔊 AUCTION VOICE ON':'🔇 AUCTION VOICE OFF';button.classList.toggle('active',speechEnabled);
+ if(speechEnabled){refreshSoloVoices();speakAuction('Welcome to the arena. I am Raja, your auctioneer. Let the bidding begin!',true);}
 }
 function announceCall(text){$('auctionCall').textContent=text;speakAuction(text,true)}
 
@@ -328,7 +342,9 @@ function beginTimer(){clearInterval(timerHandle);secondsLeft=timerSeconds;$('tim
 function computerBidOrCall(){if(!current||current.closed)return;const contenders=shuffle(teams.filter(t=>!t.isUser&&canBuy(t,current.player,nextBid(current.price))&&Math.random()<computerInterest(t,current.player)));if(contenders.length){const t=contenders[0],amount=nextBid(current.price);current.price=amount;current.bidder=t.id;current.call='ANY HIGHER BID?';addLog(t.id+' raises the paddle to ₹'+amount.toFixed(2)+' Cr.');renderCurrent();speakAuction(t.id+' bids '+amount.toFixed(2)+' crore rupees. Any higher bid?');beginTimer();return}if(!current.bidder){closeLot();return}current.call='GOING ONCE!';announceCall('Going once! '+current.price.toFixed(2)+' crore rupees for '+current.player.name+'.');addLog('Going once for '+current.player.name+' at ₹'+current.price.toFixed(2)+' Cr.');phaseHandle=setTimeout(()=>{if(!current||current.closed)return;current.call='GOING TWICE!';announceCall('Going twice!');addLog('Going twice!');phaseHandle=setTimeout(()=>{if(!current||current.closed)return;current.call='GOING THRICE!';announceCall('Going thrice!');addLog('Going thrice!');phaseHandle=setTimeout(closeLot,1000)},1000)},1000)}
 function computerInterest(t,p){let roleCount=t.squad.filter(x=>x.role===p.role).length;let chance=p.base>=2?0.38:0.58;if(roleCount>=7)chance*=0.35;if(t.purse<20)chance*=0.6;if(p.country!=='India'&&t.overseas>=t.maxOverseas)chance=0;return chance}
 function closeLot(){if(!current||current.closed)return;clearInterval(timerHandle);clearTimeout(phaseHandle);current.closed=true;if(current.bidder){const t=teams.find(x=>x.id===current.bidder);t.purse=Math.round((t.purse-current.price)*100)/100;t.spent+=current.price;t.squad.push({...current.player,paid:current.price});if(current.player.country!=='India')t.overseas++;addLog('SOLD! '+current.player.name+' to '+t.id+' for ₹'+current.price.toFixed(2)+' Cr.')}else addLog('UNSOLD! No further bids for '+current.player.name+'.');current.call=current.bidder?'SOLD!':'UNSOLD!';announceCall(current.bidder?'Sold to '+current.bidder+' for '+current.price.toFixed(2)+' crore rupees!':'Unsold! No further bids for '+current.player.name+'.');$('bidStatus').textContent=current.call+(current.bidder?' · '+current.bidder:'');$('bidButton').disabled=true;$('passButton').disabled=true;renderTeams();setTimeout(()=>{current=null;startLot()},1800)}
-$('soundButton').onclick=()=>{speechEnabled=true;if(!('speechSynthesis'in window)){ $('soundButton').textContent='VOICE NOT SUPPORTED';speechEnabled=false;return;}window.speechSynthesis.cancel();speakAuction('Welcome to the arena. I am Raja, your auctioneer. Let the bidding begin!',true);$('soundButton').textContent='🔊 RAJA’S VOICE ON';$('soundButton').classList.add('active')};
+$('soundButton').onclick=toggleSoloVoice;
+$('soloVoiceSelect').onchange=e=>{selectedSoloVoiceURI=e.target.value;if(speechEnabled)speakAuction('Auctioneer voice changed.',true)};
+refreshSoloVoices();if('speechSynthesis'in window)window.speechSynthesis.addEventListener('voiceschanged',refreshSoloVoices);
 $('bidButton').onclick=()=>{if(!current||current.closed)return;const price=nextBid(current.price);if(!canBuy(me,current.player,price))return;current.price=price;current.bidder=me.id;current.call='BID ACCEPTED · ANY HIGHER BID?';addLog('YOU ('+me.id+') bid ₹'+price.toFixed(2)+' Cr for '+current.player.name+'.');renderCurrent();speakAuction('Bid accepted. '+me.id+' bids '+price.toFixed(2)+' crore rupees. Any higher bid?',true);beginTimer()};
 $('passButton').onclick=()=>{if(!current||current.closed)return;addLog('You pass on '+current.player.name+'.');$('passButton').disabled=true};
 function setTimer(n){timerSeconds=n;$('timer10').classList.toggle('active',n===10);$('timer5').classList.toggle('active',n===5);if(current&&!current.closed)beginTimer()}
