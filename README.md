@@ -1,28 +1,37 @@
 # IPL Auction Arena 2027
 
-A multiplayer IPL mini-auction simulator prototype.
+A browser-based multiplayer IPL auction simulator prototype.
+
+## Current interface
+
+- Franchise-first lobby with a dedicated **Join Franchise** action for each of the ten teams.
+- Host creates a room and shares a short room code with participants.
+- Two auction formats:
+  - **Mega Auction:** resets teams to ₹120 crore and 25 squad slots.
+  - **Real Purse Auction:** uses the preloaded franchise remaining purses and available-slot figures.
+- Live bidding, team purse/slot tracking, player image lookup and a Wikipedia profile-summary fallback.
+- End-of-auction team ranking based on squad size, role coverage, overseas composition and spend profile.
 
 ## Run locally
 
-Open `index.html` in a modern browser, or deploy the repository as a static site (for example, GitHub Pages or Vercel). Microphone access requires HTTPS or localhost.
+Open `index.html` in a modern browser, or deploy the repository as a static site (for example, Vercel). Microphone access requires HTTPS or localhost.
 
 ## Multiplayer model
 
 - PeerJS provides WebRTC signaling and peer-to-peer data/audio connections.
 - The room creator is the authoritative host and must stay online for the room lifetime.
-- Share the host's PeerJS room code with participants.
+- The host shares the generated room code with participants.
 - Each franchise has a maximum of three members (Owner, Coach, Analyst).
-- The room currently supports up to 30 seats across the ten franchises.
 - Browser microphone permission is required for voice chat.
 
-## Important implementation status
+## Important data and production limitations
 
-This branch is an initial multiplayer/UI foundation, not a finished production auction:
-- The local player array currently contains the first 31 entries from the official IPL 2027 auction PDF, not all 282 shortlisted players.
-- The complete 282-player catalogue still needs to be extracted and verified against the official PDF before calling this an exact full-list game.
-- Real player photographs are not bundled yet. The UI currently uses initials as a fallback; verified image URLs need to be added to the player records.
-- Official 2027 franchise remaining purses and available slots are preloaded from the IPL auction media advisory.
-- PeerJS's public cloud signaling service is used for the prototype. A production release should use a managed realtime backend/signaling deployment, room authentication, reconnect handling, and server-authoritative auction validation.
+- The player pool in `index.html` is still a 31-player sample, not the complete official 282-player auction shortlist.
+- Player portraits and profile summaries are looked up dynamically through Wikipedia's public REST summary endpoint. Coverage is not guaranteed for every player.
+- Verified career statistics (matches, runs, strike rate, wickets, economy, etc.) are not yet populated. Do not treat profile summaries as a verified statistics feed.
+- The Real Purse mode uses the purse and slot values currently preloaded in the team data. Verify these against the official auction advisory before using it as an exact simulation.
+- Final rankings are heuristic simulator scores, not official performance predictions. They become more meaningful after the complete player list and verified player statistics are added.
+- PeerJS's public cloud signaling service is used for the prototype. The host must stay online. A production release should use a managed realtime backend/signaling deployment, authentication, reconnect handling and server-authoritative auction validation.
 
 ## Official reference
 
