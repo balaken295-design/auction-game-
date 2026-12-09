@@ -185,6 +185,23 @@ button,select,input{touch-action:manipulation}
 @keyframes bidSeatPulse{from{box-shadow:0 0 9px #ffcf5a22}to{box-shadow:0 0 22px #ffcf5a66}}
 @media(max-width:560px){.multi-paddle-stage{height:70px}.multi-paddle{width:37px;height:37px}.multi-paddle:after{top:30px;left:14px;height:29px}.multi-paddle span{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.multi-paddle,.multi-seat-card.active-bid{transition:none;animation:none}}
+
+/* Visibility correction: keep every paddle fully inside its seat card */
+.multi-franchise-group,.multi-franchise-seats,.multi-seat-card{overflow:visible!important}
+.multi-franchise-seats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.multi-seat-card{min-height:190px;display:flex;flex-direction:column;align-items:stretch}
+.multi-paddle-stage{height:91px;min-height:91px;overflow:visible;justify-content:flex-start;padding-top:5px;margin:4px 0 7px}
+.multi-paddle-stage:before{bottom:24px;width:90%;height:3px;background:linear-gradient(90deg,transparent,#e4c47b,transparent)}
+.multi-paddle{width:52px;height:52px;flex:0 0 52px;transform:translateY(0) rotateX(0);filter:saturate(1) brightness(1);box-shadow:0 5px 12px #000b,inset 0 0 0 2px #101827}
+.multi-paddle:after{top:45px;left:20px;width:9px;height:37px}
+.multi-paddle span{font-size:12px;font-weight:1000}
+.multi-paddle-stage>small{font-size:8px;margin-top:2px}
+.multi-paddle.raised{transform:translateY(-9px) rotateZ(-7deg) scale(1.08);filter:saturate(1.25) brightness(1.25);box-shadow:0 0 0 5px color-mix(in srgb,var(--paddle-color) 32%,transparent),0 0 26px var(--paddle-color),0 9px 15px #000c}
+.multi-seat-card.active-bid{border:2px solid #f4cb71;background:linear-gradient(145deg,#46351d,#161d2c);position:relative;z-index:2}
+.multi-seat-card.active-bid .multi-seat-top span{color:#ffe29b;font-weight:1000}
+.multi-seat-purse{overflow-wrap:anywhere}
+@media(max-width:1150px){.multi-franchise-seats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.multi-seat-card{min-height:174px;padding:7px 5px}.multi-paddle-stage{height:83px;min-height:83px}.multi-paddle{width:44px;height:44px;flex-basis:44px}.multi-paddle:after{top:38px;left:17px;height:34px}.multi-paddle span{font-size:10px}.multi-seat-purse{font-size:16px}}
 </style></head>
 <body>
 <header><div class="brand"><div class="brand-mark">🏏</div> AUCTION ARENA <span style="color:var(--gold)">27</span></div><div class="pill" id="modeBadge">COMPUTER AUCTION</div></header>
