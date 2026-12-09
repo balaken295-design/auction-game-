@@ -38,20 +38,27 @@ function seatLabel(i){const teams=['CSK','DC','GT','KKR','LSG','MI','PBKS','RCB'
 function safe(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function listen(roomId){roomUnsub?.();roomUnsub=onSnapshot(doc(db,'rooms',roomId),snap=>{if(!snap.exists()){status('Room no longer exists');return}roomUI(roomId,snap.data())},err=>status('Connection error: '+err.message))}
 async function createPrivate(){
- user=auth.currentUser||user;
- if(!user)throw new Error('Firebase sign-in is still starting. Wait until the status says Connected, then try again.');
+ await ensureSignedIn();
  status('Creating your private room…');
  const roomId=code(), ref=doc(db,'rooms',roomId),seatIndex=chooseSeat({},selectedFranchise());
  await setDoc(ref,{roomId,visibility:'private',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()}},auctionState:null});
  joinRoomScreen(roomId); listen(roomId);
 }
+async function ensureSignedIn(){
+ user=auth.currentUser||user;
+ if(!user){status('Signing in to Firebase…');const credential=await signInAnonymously(auth);user=credential.user||auth.currentUser;}
+ if(!user)throw new Error('Firebase authentication did not complete. Check Anonymous sign-in and the API key.');
+ return user;
+}
 async function joinPrivate(){
+ await ensureSignedIn();
  const roomId=$('joinRoomCode').value.trim().toUpperCase(),franchise=selectedFranchise();
  if(!/^[A-Z0-9]{6}$/.test(roomId))throw new Error('Enter the 6-character room ID.');
  await runTransaction(db,async tx=>{const ref=doc(db,'rooms',roomId),snap=await tx.get(ref);if(!snap.exists())throw new Error('Room not found. Check the ID.');const d=snap.data();if(d.status!=='waiting')throw new Error('This auction has already started.');const members={...(d.members||{})};if(!members[user.uid]){const seatIndex=chooseSeat(members,franchise);members[user.uid]={uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()};tx.update(ref,{members});}});
  joinRoomScreen(roomId);listen(roomId);
 }
 async function findPublic(){
+ await ensureSignedIn();
  const q=query(collection(db,'rooms'),where('visibility','==','public'),where('status','==','waiting'),where('format','==',format()),limit(10));
  const franchise=selectedFranchise();const found=await getDocs(q);let selected=null;
  for(const snap of found.docs){try{await runTransaction(db,async tx=>{const fresh=await tx.get(snap.ref);if(!fresh.exists()||fresh.data().status!=='waiting')throw new Error('changed');const d=fresh.data(),members={...(d.members||{})};if(members[user.uid]){selected=snap.id;return;}const seatIndex=chooseSeat(members,franchise);members[user.uid]={uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()};tx.update(snap.ref,{members});selected=snap.id;});if(selected)break;}catch{}}
@@ -72,15 +79,16 @@ async function boot(){
   actions.forEach(id=>{if($(id))$(id).disabled=false});
   status('Connected · choose a mode');
  }catch(e){
-  status('Firebase sign-in failed ('+(e.code||'unknown')+'): '+e.message+' · Check that Anonymous sign-in is enabled.');
+  status('Firebase sign-in failed ('+(e.code||'unknown')+'): '+e.message+' · You can tap Create/Join to retry.');
+  actions.forEach(id=>{if($(id))$(id).disabled=false});
  }
 }
 $('modeAI').onclick=()=>{leaveRoom();showSetup()};
 $('backToAI').onclick=()=>{leaveRoom();showSetup()};
 $('modePrivate').onclick=()=>{showLobby();$('roomActions').classList.remove('hidden')};
 $('modePublic').onclick=async()=>{showLobby();status('Finding a public room…');try{await findPublic()}catch(e){status(e.message)}};
-$('createPrivate').onclick=async()=>{const b=$('createPrivate');b.disabled=true;try{await createPrivate()}catch(e){const code=e.code||'unknown';status('Could not create room ('+code+'): '+e.message+(code==='permission-denied'?' · Publish the latest firestore.rules in Firebase Console → Firestore Database → Rules.':''))}finally{if(user)b.disabled=false}};
-$('joinPrivate').onclick=async()=>{try{await joinPrivate()}catch(e){status(e.message)}};
+$('createPrivate').onclick=async()=>{const b=$('createPrivate');b.disabled=true;try{await createPrivate()}catch(e){const code=e.code||'unknown';status('Could not create room ('+code+'): '+e.message)}finally{b.disabled=false}};
+$('joinPrivate').onclick=async()=>{const b=$('joinPrivate');b.disabled=true;try{await joinPrivate()}catch(e){status('Could not join room ('+(e.code||'unknown')+'): '+e.message)}finally{b.disabled=false}};
 $('findPublic').onclick=async()=>{try{status('Finding a public room…');await findPublic()}catch(e){status(e.message)}};
 $('leaveRoom').onclick=leaveRoom;
 $('roomStartButton').onclick=async()=>{try{await startRoom()}catch(e){status(e.message)}};
