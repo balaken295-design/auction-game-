@@ -28,17 +28,17 @@ function enableArenaVoice(){
 }
 function processAuctionVoice(state){
  if(!state)return;
- const player=state.currentPlayer;
- if(player?.name&&player.name!==lastVoicePlayer){
-  lastVoicePlayer=player.name;lastCountdownMark=0;
-  speakArena('Next lot. Presenting '+player.name+'. '+player.country+'. '+player.role+'. Base price '+money(player.base)+' crore. Do I hear an opening bid?');
- }
  const line=(state.log||[]).slice(-1)[0]||'';
  if(line&&line!==lastVoiceLog){
   lastVoiceLog=line;
   if(/ bids ₹/i.test(line))speakArena(line.replace(/₹/g,'').replace(/Cr\./g,'crore.'));
   else if(line.startsWith('SOLD:'))speakArena('Sold! '+line.replace(/^SOLD:\s*/,'').replace(/₹/g,'').replace(/Cr\./g,'crore.'));
   else if(line.startsWith('UNSOLD:'))speakArena('Unsold. '+line.replace(/^UNSOLD:\s*/,''));
+ }
+ const player=state.currentPlayer;
+ if(player?.name&&player.name!==lastVoicePlayer){
+  lastVoicePlayer=player.name;lastCountdownMark=0;
+  speakArena('Next lot. Presenting '+player.name+'. '+player.country+'. '+player.role+'. Base price '+money(player.base)+' crore. Do I hear an opening bid?');
  }
 }
 function loadPlayerPhoto(player){
