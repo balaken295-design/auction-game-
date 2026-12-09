@@ -1,0 +1,69 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, onSnapshot, runTransaction, serverTimestamp, query, where, getDocs, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCtmQgRHOsddvpu-kJZRLCCN48hQ4KcB_o",
+  authDomain: "auction-game-67938.firebaseapp.com",
+  projectId: "auction-game-67938",
+  storageBucket: "auction-game-67938.firebasestorage.app",
+  messagingSenderId: "331479128697",
+  appId: "1:331479128697:web:5e5071e78f4e5d70ad12a8",
+  measurementId: "G-MQ2LKCQTWL"
+};
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+let user=null, roomUnsub=null, activeRoom=null;
+const $=id=>document.getElementById(id);
+const status=(s)=>{const el=$('onlineStatus');if(el)el.textContent=s};
+const code=()=>Math.random().toString(36).slice(2,8).toUpperCase();
+const name=()=>($('playerNameInput')?.value.trim()||'Player').slice(0,20);
+const format=()=> $('auctionMode')?.value || 'mega';
+function showLobby(){ $('onlineLobby')?.classList.remove('hidden'); $('setup')?.querySelector('.grid')?.classList.add('hidden'); }
+function showSetup(){ $('onlineLobby')?.classList.add('hidden'); $('setup')?.querySelector('.grid')?.classList.remove('hidden'); }
+function roomUI(roomId,data){
+ activeRoom={id:roomId,...data};
+ $('roomCodeValue').textContent=roomId;
+ $('roomModeValue').textContent=(data.format||'mega').toUpperCase()+' AUCTION';
+ $('roomMembers').innerHTML=Object.values(data.members||{}).map(m=>'<div class="member-chip">'+safe(m.name)+(m.uid===data.hostUid?' · HOST':'')+'</div>').join('');
+ $('roomSeats').innerHTML=Array.from({length:30},(_,i)=>{const seat=Object.values(data.members||{}).find(m=>m.seatIndex===i);return '<div class="roster-row"><span>'+seatLabel(i)+'</span><b>'+(seat?safe(seat.name):'OPEN')+'</b></div>'}).join('');
+ $('roomStartButton').disabled=data.hostUid!==user.uid || Object.keys(data.members||{}).length<1;
+ $('roomStartButton').textContent=data.hostUid===user.uid?'START ROOM AUCTION':'WAITING FOR HOST';
+ status(data.status==='auction'?'Auction room active':'Room connected · '+Object.keys(data.members||{}).length+'/30 players');
+}
+function seatLabel(i){const teams=['CSK','DC','GT','KKR','LSG','MI','PBKS','RCB','RR','SRH'];return teams[Math.floor(i/3)]+' '+(i%3+1)}
+function safe(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function listen(roomId){roomUnsub?.();roomUnsub=onSnapshot(doc(db,'rooms',roomId),snap=>{if(!snap.exists()){status('Room no longer exists');return}roomUI(roomId,snap.data())},err=>status('Connection error: '+err.message))}
+async function createPrivate(){
+ const roomId=code(), ref=doc(db,'rooms',roomId);
+ await setDoc(ref,{roomId,visibility:'private',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex:0,joinedAt:Date.now()}},auctionState:null});
+ joinRoomScreen(roomId); listen(roomId);
+}
+async function joinPrivate(){
+ const roomId=$('joinRoomCode').value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{6}$/.test(roomId))throw new Error('Enter the 6-character room ID.');
+ await runTransaction(db,async tx=>{const ref=doc(db,'rooms',roomId),snap=await tx.get(ref);if(!snap.exists())throw new Error('Room not found. Check the ID.');const d=snap.data();if(d.status!=='waiting')throw new Error('This auction has already started.');const members={...(d.members||{})};if(!members[user.uid]){const used=new Set(Object.values(members).map(m=>m.seatIndex));let seatIndex=Array.from({length:30},(_,i)=>i).find(i=>!used.has(i));if(seatIndex===undefined)throw new Error('Room is full (30 players).');members[user.uid]={uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()};tx.update(ref,{members});}});
+ joinRoomScreen(roomId);listen(roomId);
+}
+async function findPublic(){
+ const q=query(collection(db,'rooms'),where('visibility','==','public'),where('status','==','waiting'),where('format','==',format()),limit(10));
+ const found=await getDocs(q);let selected=null;
+ for(const snap of found.docs){try{await runTransaction(db,async tx=>{const fresh=await tx.get(snap.ref);if(!fresh.exists()||fresh.data().status!=='waiting')throw new Error('changed');const d=fresh.data(),members={...(d.members||{})};if(members[user.uid])return;const used=new Set(Object.values(members).map(m=>m.seatIndex));const seatIndex=Array.from({length:30},(_,i)=>i).find(i=>!used.has(i));if(seatIndex===undefined)throw new Error('full');members[user.uid]={uid:user.uid,name:name(),seatIndex,joinedAt:Date.now()};tx.update(snap.ref,{members});selected=snap.id;});if(selected)break;}catch{}}
+ if(!selected){selected=code();await setDoc(doc(db,'rooms',selected),{roomId:selected,visibility:'public',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex:0,joinedAt:Date.now()}},auctionState:null});}
+ joinRoomScreen(selected);listen(selected);
+}
+function joinRoomScreen(id){showLobby();$('roomPanel').classList.remove('hidden');$('roomActions').classList.add('hidden');$('roomCodeValue').textContent=id}
+async function leaveRoom(){roomUnsub?.();roomUnsub=null;activeRoom=null;$('roomPanel').classList.add('hidden');$('roomActions').classList.remove('hidden');status('Choose an online mode');}
+async function startRoom(){if(!activeRoom||activeRoom.hostUid!==user.uid)return;await updateDoc(doc(db,'rooms',activeRoom.id),{status:'auction',startedAt:serverTimestamp()});status('Room marked live. Auction engine sync is not enabled yet.');}
+async function boot(){
+ try{status('Connecting to Firebase…');await signInAnonymously(auth);user=auth.currentUser;status('Connected · choose a mode')}
+ catch(e){status('Firebase setup error: '+e.message);['createPrivate','joinPrivate','findPublic'].forEach(id=>$(id).disabled=true)}
+}
+$('modeAI').onclick=()=>{leaveRoom();showSetup()};
+$('modePrivate').onclick=()=>{showLobby();$('roomActions').classList.remove('hidden')};
+$('modePublic').onclick=async()=>{showLobby();status('Finding a public room…');try{await findPublic()}catch(e){status(e.message)}};
+$('createPrivate').onclick=async()=>{try{await createPrivate()}catch(e){status(e.message)}};
+$('joinPrivate').onclick=async()=>{try{await joinPrivate()}catch(e){status(e.message)}};
+$('findPublic').onclick=async()=>{try{status('Finding a public room…');await findPublic()}catch(e){status(e.message)}};
+$('leaveRoom').onclick=leaveRoom;
+$('roomStartButton').onclick=async()=>{try{await startRoom()}catch(e){status(e.message)}};
+boot();
