@@ -126,7 +126,7 @@ function ensurePanel(){
     <p class="auctioneer-calls">PLAYER INTRO · BID ACCEPTED · GOING ONCE · GOING TWICE · GOING THRICE · SOLD · UNSOLD</p>
     <div class="multi-player-walkout">
      <div class="multi-player-poster"><div class="multi-poster-ribbon">NOW ON THE BLOCK</div><div class="multi-player-photo" id="multiAvatar">IPL</div><div class="multi-poster-footer">IPL 2027 · PLAYER LOT</div></div>
-     <div class="multi-player-info"><div class="eyebrow">CURRENT PLAYER</div><h2 id="multiPlayerName">Waiting for host</h2><p class="muted" id="multiPlayerMeta">The host will start the auction.</p><div class="player-stats" id="multiPlayerStats"></div><p class="muted" id="multiLastTeam">LAST IPL TEAM · —</p><div class="multi-price-panel"><small>CURRENT BID</small><div class="price" id="multiPrice">₹ —</div><p class="muted" id="multiBidLeader">No active bid</p></div></div>
+     <div class="multi-player-info"><div class="eyebrow">CURRENT PLAYER</div><h2 id="multiPlayerName">Waiting for host</h2><p class="muted" id="multiPlayerMeta">The host will start the auction.</p><div class="player-stats" id="multiPlayerStats"></div><p class="muted" id="multiLastTeam">LAST IPL TEAM · —</p><div class="multi-price-panel"><small>CURRENT BID</small><div class="price" id="multiPrice">₹ —</div><p class="muted" id="multiBidLeader">No active bid</p><p class="multi-next-bid" id="multiNextBid">NEXT BID · —</p></div></div>
     </div>
     <div class="multi-action-strip"><div class="multi-countdown-box"><small>TIME LEFT</small><div class="timer-readout" id="multiCountdown">00:10</div></div><div class="bidbar"><button id="multiVoiceButton" class="ghost">🔇 AUCTION VOICE OFF</button><select id="multiVoiceSelect" aria-label="Auctioneer voice" title="Choose auctioneer voice" style="max-width:190px;min-width:120px"></select><button id="multiBidButton" disabled>PLACE BID</button><button id="multiPassButton" class="ghost" disabled>PASS</button></div></div>
     <p class="muted" id="multiFeedback" aria-live="polite"></p>
@@ -188,10 +188,12 @@ function render(){
  $("multiPlayerStats").innerHTML=p?[["TEST",p.testCaps],["ODI",p.odiCaps],["T20I",p.t20Caps],["IPL MATCHES",p.iplMatches]].map(x=>`<div class="player-stat"><b>${Number(x[1]||0)}</b><small>${x[0]}</small></div>`).join(""):"";
  $("multiLastTeam").textContent="LAST IPL TEAM (2026) · "+(p?.lastIplTeam||"Not listed");
  if(p)loadPlayerPhoto(p);else $("multiAvatar").textContent="🏆";
- $("multiPrice").textContent=p?"₹"+money(state.currentPrice)+" Cr":"AUCTION CLOSED";
+ const displayedBid=Number(state.currentPrice??p?.base??0);
+ const nextBidAmount=state.highBidderUid?increment(displayedBid):displayedBid;
+ $("multiPrice").textContent=p?"₹"+money(displayedBid)+" Cr":"AUCTION CLOSED";
  const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
  $("multiBidLeader").textContent=leader;
- const nextBidAmount=state.highBidderUid?increment(Number(state.currentPrice||0)):Number(state.currentPrice||p?.base||0);
+ $("multiNextBid").textContent=p?"NEXT BID · ₹"+money(nextBidAmount)+" Cr":"NEXT BID · —";
  $("multiBidButton").textContent=(state.highBidderUid?"RAISE TO ₹":"OPEN AT ₹")+money(nextBidAmount)+" Cr";
  const allowed=state.phase==="bidding"&&p&&serverNowMs()<deadlineMs(state)&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,nextBidAmount);
  $("multiBidButton").disabled=!allowed||busy;
