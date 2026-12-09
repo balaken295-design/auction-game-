@@ -1,10 +1,10 @@
 import { getApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, runTransaction, onSnapshot, updateDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const db=getFirestore(getApp()), auth=getAuth(getApp());
+let db=null;
+function ensureDb(){if(!db)db=getFirestore(getApp());return db;}
 const $=id=>document.getElementById(id);
 let stop=null, clock=null, roomId=null, currentUser=null, latestRoom=null, latestState=null, busy=false;
 const FRANCHISES=(window.AUCTION_DATA?.TEAMS||[]);
@@ -232,6 +232,7 @@ async function endAuction(){
  try{await mutateState(s=>({...s,phase:"completed",deadlineAt:0,log:[...(s.log||[]).slice(-35),"Host ended the auction."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 export async function startMultiplayerAuction(id,user,format){
+ ensureDb();
  const ref=doc(db,"rooms",id);
  await runTransaction(db,async tx=>{
   const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
@@ -243,6 +244,7 @@ export async function startMultiplayerAuction(id,user,format){
  });
 }
 export function mountMultiplayerAuction(id,user){
+ ensureDb();
  roomId=id;currentUser=user;
  ensurePanel().classList.remove("hidden");
  stop?.();clearInterval(clock);
