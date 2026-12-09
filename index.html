@@ -274,11 +274,10 @@ button,select,input{touch-action:manipulation}
 
 </style></head>
 <body>
-<audio id="introMusic" preload="none" loop muted playsinline src="https://commons.wikimedia.org/wiki/Special:Redirect/file/Sacred_Battle_Loop_by_MusicLFiles.ogg"></audio>
 <header><div class="brand"><div class="brand-mark">🏏</div> AUCTION ARENA <span style="color:var(--gold)">27</span></div><div class="pill" id="modeBadge">COMPUTER AUCTION</div></header>
 <main class="wrap">
 <section id="setup">
- <div class="hero"><div class="hero-video-bg" aria-hidden="true"><iframe src="https://www.youtube-nocookie.com/embed/2_oT08zQ8z4?autoplay=1&mute=1&loop=1&playlist=2_oT08zQ8z4&controls=0&rel=0&modestbranding=1&playsinline=1&start=1" title="IPL Auction Arena introduction background video" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div><div class="eyebrow">IPL 2027 · Computer-controlled auction</div><h1>BUILD YOUR<br><span style="color:var(--gold)">DREAM SQUAD.</span></h1><p>Select your franchise seat. The computer will run the auctioneer and manage the rival franchises. No host, room code or multiplayer lobby.</p><div class="intro-audio-control"><button type="button" id="musicToggle" class="ghost small" aria-pressed="false">🔊 UNMUTE MUSIC</button><span>Intro soundtrack · MusicLFiles</span></div></div><div class="pill">Fan-made simulator · No real money</div></div>
+ <div class="hero"><div class="hero-video-bg" aria-hidden="true"><iframe id="introVideo" src="https://www.youtube-nocookie.com/embed/2_oT08zQ8z4?autoplay=1&mute=1&loop=1&playlist=2_oT08zQ8z4&controls=0&rel=0&modestbranding=1&playsinline=1&start=20&enablejsapi=1&origin=https%3A%2F%2Fauction-game-gilt.vercel.app" title="IPL Auction Arena introduction background video" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div><div class="eyebrow">IPL 2027 · Computer-controlled auction</div><h1>BUILD YOUR<br><span style="color:var(--gold)">DREAM SQUAD.</span></h1><p>Select your franchise seat. The computer will run the auctioneer and manage the rival franchises. No host, room code or multiplayer lobby.</p><div class="intro-audio-control"><button type="button" id="musicToggle" class="ghost small" aria-pressed="false">🔊 UNMUTE VIDEO</button><span>Original YouTube video audio · Starts at 00:20</span></div></div><div class="pill">Fan-made simulator · No real money</div></div>
  <section class="panel" id="modePicker" style="margin-bottom:18px">
  <div class="eyebrow">CHOOSE YOUR GAME MODE</div><h2>How do you want to play?</h2>
  <div class="grid" style="margin-top:14px">
@@ -372,22 +371,29 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 function buildSeats(){teams=[];TEAMS.forEach(t=>{for(let n=1;n<=3;n++)teams.push({id:t.id+' '+n,franchise:t.id,name:t.name,purse:mode==='mega'?130:t.purse,slots:mode==='mega'?25:t.slots,maxSlots:mode==='mega'?25:t.slots,maxOverseas:mode==='mega'?8:t.overseas,squad:[],spent:0,overseas:0,isUser:false})})}
 function renderChoices(){const root=$('teamChoices');root.innerHTML='';TEAMS.forEach((t,i)=>{const wrap=document.createElement('div');wrap.className='franchise-card';const btn=document.createElement('button');btn.type='button';btn.className='team';btn.innerHTML='<b>'+t.id+'</b><span>'+t.name+'</span><small>3 SEATS AVAILABLE</small>';btn.onclick=()=>{root.querySelectorAll('.team').forEach(x=>x.classList.remove('active'));btn.classList.add('active');root.dataset.franchise=t.id;$('setupMessage').textContent='Selected: '+t.id+' · Seat 1'};wrap.append(btn);root.append(wrap);if(i===0){btn.classList.add('active');root.dataset.franchise=t.id;$('setupMessage').textContent='Selected: '+t.id+' · Seat 1'}})}
 renderChoices();
-// Intro music starts muted for browser compatibility; visitors can unmute it here.
-const introMusic=$('introMusic'),musicToggle=$('musicToggle');
-if(introMusic&&musicToggle){
- introMusic.volume=0.22;
- musicToggle.addEventListener('click',async()=>{
-  if(introMusic.paused){
-   introMusic.muted=false;
-   try{await introMusic.play();musicToggle.textContent='🔇 MUTE MUSIC';musicToggle.setAttribute('aria-pressed','true');}
-   catch(error){introMusic.muted=true;musicToggle.textContent='▶ PLAY MUSIC';musicToggle.setAttribute('aria-pressed','false');}
+// Control the original YouTube intro soundtrack. Autoplay begins muted;
+// sound is enabled only after the visitor taps the button (browser policy).
+const introVideo=$('introVideo'),musicToggle=$('musicToggle');
+let introVideoMuted=true;
+function sendIntroVideoCommand(func,args=[]){
+ if(!introVideo?.contentWindow)return;
+ introVideo.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),'https://www.youtube-nocookie.com');
+}
+if(introVideo&&musicToggle){
+ musicToggle.addEventListener('click',()=>{
+  introVideoMuted=!introVideoMuted;
+  if(introVideoMuted){
+   sendIntroVideoCommand('mute');
+   musicToggle.textContent='🔊 UNMUTE VIDEO';
   }else{
-   introMusic.muted=!introMusic.muted;
-   musicToggle.textContent=introMusic.muted?'🔊 UNMUTE MUSIC':'🔇 MUTE MUSIC';
-   musicToggle.setAttribute('aria-pressed',String(!introMusic.muted));
+   sendIntroVideoCommand('unMute');
+   sendIntroVideoCommand('setVolume',[35]);
+   sendIntroVideoCommand('playVideo');
+   musicToggle.textContent='🔇 MUTE VIDEO';
   }
- }
-});
+  musicToggle.setAttribute('aria-pressed',String(!introVideoMuted));
+ });
+}
 
 function addLog(s){log.unshift(s);log=log.slice(0,40);$('auctionLog').innerHTML=log.map(x=>'<div>'+esc(x)+'</div>').join('')}
 let speechEnabled=false,lastSpokenCall='',selectedSoloVoiceURI='';
