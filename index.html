@@ -106,7 +106,8 @@ function removeMember(id){roomState.teams.forEach(t=>t.members=t.members.filter(
 function handleAction(a,from){if(!host||!roomState)return;const team=roomState.teams.find(t=>t.members.some(m=>m.peerId===from)|| (from===myId&&t.id===me.team));if(a.type==='bid'&&roomState.current&&team){const c=roomState.current;if(c.sold||c.bidder===team.id)return;const price=nextBid(c.price);if(price>team.purse||team.squad.length>=team.maxSquad|| (c.player.country!=='India'&&team.overseasBought>=(team.maxOverseas||8)))return;c.price=price;c.bidder=team.id;addLog(team.id+' bids ₹'+price.toFixed(2)+' Cr for '+c.player.name);broadcast()}else if(a.type==='pass'){addLog((team?team.id:'A team')+' passes on '+(roomState.current?.player.name||'the player'));broadcast()}else if(a.type==='start'&&from===myId){startAuction()}else if(a.type==='next'&&from===myId){closeLot()}}
 function nextBid(p){return Math.round((p+(p<1?.05:p<2?.1:p<5?.2:.25))*100)/100}
 function renderEvaluation(){const rated=roomState.teams.map(t=>{const counts={BATTER:0,'ALL-ROUNDER':0,WICKETKEEPER:0,BOWLER:0};t.squad.forEach(p=>{if(counts[p.role]!==undefined)counts[p.role]++});const total=t.squad.length,roles=Object.values(counts).filter(n=>n>0).length;const score=Math.round(Math.min(25,roles*6.25)+Math.min(20,total/18*20)+Math.min(20,(counts.BATTER+counts['ALL-ROUNDER'])*2)+Math.min(20,(counts.BOWLER+counts['ALL-ROUNDER'])*2)+Math.min(15,t.overseasBought*2));return {...t,score,counts}}).sort((a,b)=>b.score-a.score);$('evaluationResults').innerHTML='<div class="team-roster">'+rated.map((t,i)=>'<div class="roster-row"><div><strong>#'+(i+1)+' '+t.id+' · '+t.name+'</strong><div class="member">'+t.squad.length+' players · BAT '+t.counts.BATTER+' · AR '+t.counts['ALL-ROUNDER']+' · WK '+t.counts.WICKETKEEPER+' · BOWL '+t.counts.BOWLER+' · ₹'+t.purse.toFixed(2)+' Cr left</div></div><b>'+t.score+'/100</b></div>').join('')+'</div><p class="muted">Simulator evaluation only. Rankings are estimates and depend on the available player dataset.</p>'}
-function startAuction(){if(!host||roomState.started)return;roomState.started=true;roomState.pool=roomState.pool.sort((a,b)=>a.id-b.id);addLog('Auction started. Welcome to the IPL 2027 Mini Auction.');nextLot();broadcast()}
+function shufflePlayers(players){const shuffled=players.map(p=>({...p}));for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}return shuffled}
+function startAuction(){if(!host||roomState.started)return;roomState.started=true;roomState.pool=shufflePlayers(roomState.pool);addLog('Auction started. Welcome to the IPL 2027 Mini Auction.');nextLot();broadcast()}
 function nextLot(){if(!roomState.pool.length){roomState.current=null;roomState.finished=true;addLog('Auction completed.');broadcast();return}const player=roomState.pool.shift();roomState.lot++;roomState.current={player,price:player.base,bidder:null,sold:false,duration:timerSeconds,endsAt:Date.now()+timerSeconds*1000};addLog('LOT '+roomState.lot+': '+player.name+' — base ₹'+player.base.toFixed(2)+' Cr');broadcast();clearTimeout(hostTimer);hostTimer=setTimeout(closeLot,timerSeconds*1000)}
 function closeLot(){if(!host||!roomState.current)return;clearTimeout(hostTimer);const c=roomState.current;if(c.bidder){const t=roomState.teams.find(t=>t.id===c.bidder);t.purse=Math.round((t.purse-c.price)*100)/100;t.spent+=c.price;t.squad.push({...c.player,paid:c.price});if(c.player.country!=='India')t.overseasBought++;addLog('SOLD: '+c.player.name+' to '+t.id+' for ₹'+c.price.toFixed(2)+' Cr')}else addLog('UNSOLD: '+c.player.name);c.sold=true;broadcast();setTimeout(()=>{if(host)nextLot()},2500)}
 function renderRoom(){if(!roomState)return;$('connection').textContent='● Room connected';$('roomCode').textContent=hostId;$('roomRole').textContent=(host?'Host / Auctioneer':'Team member')+' · '+(roomState.mode==='mega'?'Mega Auction':'Real Purse Auction');const t=roomState.teams.find(t=>t.id===me.team);$('myTeamName').textContent=t.id+' · '+t.name;$('myPurse').textContent='₹'+t.purse.toFixed(2)+' Cr';$('mySlots').textContent=t.squad.length+' / '+(t.maxSquad||t.slots);$('myMembers').innerHTML=t.members.map(m=>'<span class="member-chip">'+esc(m.name)+' <em>'+m.seat+'</em></span>').join('')||'<span class="muted">You are the first member.</span>';$('teamRoster').innerHTML=roomState.teams.map(t=>'<div class="roster-row"><div><strong>'+t.id+'</strong><div class="member">'+t.members.length+'/3 members · '+t.squad.length+' bought</div></div><b>₹'+t.purse.toFixed(2)+' Cr</b></div>').join('');$('auctionLog').innerHTML=roomState.log.map(x=>'<div>'+esc(x)+'</div>').join('');$('mySquad').innerHTML=t.squad.length?t.squad.map(p=>'<div class="player-tile"><b>'+esc(p.name)+'</b><small>'+p.role+' · '+p.country+'</small><small>₹'+p.paid.toFixed(2)+' Cr</small></div>').join(''):'<div class="muted">No players bought yet.</div>';if(roomState.finished){$('evaluationPanel').classList.remove('hidden');renderEvaluation()}else $('evaluationPanel').classList.add('hidden');
@@ -118,23 +119,25 @@ function setPlayerTimer(seconds){if(!host||!roomState?.current||roomState.curren
 $('timer10').onclick=()=>setPlayerTimer(10);$('timer5').onclick=()=>setPlayerTimer(5);
 setInterval(()=>{if(roomState?.current&&!roomState.current.sold){$('timerReadout').textContent=formatTimer(roomState.current.endsAt-Date.now())}},100);
 async function showPlayerImage(player){
- const avatar=$('playerAvatar');const initials=player.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();const request=++avatarRequest;$('playerBio').textContent=playerBioCache.get(player.name)||'Loading player profile…';
- avatar.textContent=initials;
- if(player.image){setAvatarImage(player.image,player.name,request);return}
- if(playerImageCache.has(player.name)){const cached=playerImageCache.get(player.name);if(cached)setAvatarImage(cached,player.name,request);return}
+ const avatar=$('playerAvatar');const initials=player.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();const request=++avatarRequest;
+ $('playerBio').textContent=playerBioCache.get(player.name)||'Searching for player photo…';avatar.textContent=initials;
+ if(playerImageCache.has(player.name)){const cached=playerImageCache.get(player.name);if(cached?.url)setAvatarImage(cached.url,player.name,request);if(cached?.bio)$('playerBio').textContent=cached.bio;return}
+ const testImage=src=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(src);img.onerror=()=>resolve(null);img.referrerPolicy='no-referrer';img.src=src});
  try{
-  let data=null;
-  const url='https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(player.name.replace(/ /g,'_'));
-  try{const response=await fetch(url,{headers:{'accept':'application/json'}});if(response.ok)data=await response.json()}catch(_){}
-  let image=data?.thumbnail?.source||null;
+  let data=null,image=null;
+  const summary='https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(player.name.replace(/ /g,'_'));
+  try{const r=await fetch(summary,{headers:{accept:'application/json'}});if(r.ok){data=await r.json();image=data?.thumbnail?.source||null}}catch(_){}
+  if(image)image=await testImage(image);
   if(!image){
-   const searchUrl='https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch='+encodeURIComponent(player.name+' cricketer')+'&gsrnamespace=0&gsrlimit=5&prop=pageimages%7Cextracts&piprop=thumbnail&pithumbsize=500&exintro=1&explaintext=1';
-   const searchResponse=await fetch(searchUrl);
-   if(searchResponse.ok){const result=await searchResponse.json();const pages=Object.values(result.query?.pages||{});const match=pages.find(page=>page.title.toLowerCase().includes(player.name.toLowerCase())&&page.thumbnail);if(match){image=match.thumbnail.source;data={extract:match.extract||data?.extract}}}
+   const query=encodeURIComponent('"'+player.name+'" cricket');
+   const api='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch='+query+'&gsrlimit=15&prop=imageinfo&iiprop=url&iiurlwidth=500';
+   const r=await fetch(api);if(r.ok){const json=await r.json();const pages=Object.values(json.query?.pages||{});const match=pages.find(p=>p.title.toLowerCase().includes(player.name.toLowerCase())&&p.imageinfo?.[0]?.thumburl)||pages.find(p=>/cricket|cricketer/i.test(p.title)&&p.imageinfo?.[0]?.thumburl);if(match)image=match.imageinfo[0].thumburl}
+   if(image)image=await testImage(image);
   }
-  playerImageCache.set(player.name,image);playerBioCache.set(player.name,data?.extract||'No profile summary is available for this player.');if(request===avatarRequest)$('playerBio').textContent=playerBioCache.get(player.name);
-  if(image&&request===avatarRequest)setAvatarImage(image,player.name,request);
- }catch(error){playerImageCache.set(player.name,null);playerBioCache.set(player.name,'Profile details are unavailable.');if(request===avatarRequest)$('playerBio').textContent=playerBioCache.get(player.name)}
+  const bio=data?.extract||'Player biography is not available for this player.';
+  playerImageCache.set(player.name,{url:image,bio});playerBioCache.set(player.name,bio);
+  if(request===avatarRequest){$('playerBio').textContent=bio;if(image)setAvatarImage(image,player.name,request)}
+ }catch(error){playerImageCache.set(player.name,{url:null,bio:'Player photo is not available from the image sources.'});if(request===avatarRequest)$('playerBio').textContent='Player photo is not available from the image sources.'}
 }
 function setAvatarImage(src,name,request){
  if(request!==avatarRequest)return;
