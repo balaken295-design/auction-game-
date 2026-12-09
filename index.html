@@ -214,12 +214,20 @@ button,select,input{touch-action:manipulation}
 .multi-ai-paddle-disc:after{content:"";position:absolute;top:36px;width:7px;height:24px;background:linear-gradient(90deg,#7d5527,#f1d08a 45%,#76502a);border-radius:0 0 4px 4px}
 @media(max-width:600px){.multi-paddle-stage{height:78px!important;min-height:78px}.multi-paddle{width:38px;height:38px}.multi-paddle:after{left:14px;top:31px}.multi-ai-paddle{font-size:9px}}
 
+/* YouTube cinematic background for the opening introduction hero */
+.hero{isolation:isolate;background:#080d18!important}
+.hero-video-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#080d18}
+.hero-video-bg iframe{position:absolute;top:50%;left:50%;width: max(100%,177.78vh);height:max(100%,56.25vw);min-width:100%;min-height:100%;transform:translate(-50%,-50%);opacity:.62;filter:saturate(.9) contrast(1.08)}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,10,19,.94) 0%,rgba(5,10,19,.72) 48%,rgba(5,10,19,.42) 100%),linear-gradient(0deg,rgba(5,10,19,.5),transparent 55%);pointer-events:none}
+.hero>div:not(.hero-video-bg){position:relative;z-index:2}
+.hero:after{z-index:1}
+@media(max-width:600px){.hero-video-bg iframe{opacity:.48}.hero:before{background:linear-gradient(90deg,rgba(5,10,19,.88),rgba(5,10,19,.62)),linear-gradient(0deg,rgba(5,10,19,.55),transparent)}}
 </style></head>
 <body>
 <header><div class="brand"><div class="brand-mark">🏏</div> AUCTION ARENA <span style="color:var(--gold)">27</span></div><div class="pill" id="modeBadge">COMPUTER AUCTION</div></header>
 <main class="wrap">
 <section id="setup">
- <div class="hero"><div><div class="eyebrow">IPL 2027 · Computer-controlled auction</div><h1>BUILD YOUR<br><span style="color:var(--gold)">DREAM SQUAD.</span></h1><p>Select your franchise seat. The computer will run the auctioneer and manage the rival franchises. No host, room code or multiplayer lobby.</p></div><div class="pill">Fan-made simulator · No real money</div></div>
+ <div class="hero"><div class="hero-video-bg" aria-hidden="true"><iframe src="https://www.youtube-nocookie.com/embed/2_oT08zQ8z4?autoplay=1&mute=1&loop=1&playlist=2_oT08zQ8z4&controls=0&rel=0&modestbranding=1&playsinline=1" title="IPL Auction Arena introduction background video" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div><div class="eyebrow">IPL 2027 · Computer-controlled auction</div><h1>BUILD YOUR<br><span style="color:var(--gold)">DREAM SQUAD.</span></h1><p>Select your franchise seat. The computer will run the auctioneer and manage the rival franchises. No host, room code or multiplayer lobby.</p></div><div class="pill">Fan-made simulator · No real money</div></div>
  <section class="panel" id="modePicker" style="margin-bottom:18px">
  <div class="eyebrow">CHOOSE YOUR GAME MODE</div><h2>How do you want to play?</h2>
  <div class="grid" style="margin-top:14px">
