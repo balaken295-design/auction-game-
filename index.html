@@ -285,7 +285,7 @@ button,select,input{touch-action:manipulation}
 <header><div class="brand"><div class="brand-mark">🏏</div> AUCTION ARENA <span style="color:var(--gold)">27</span></div><div class="pill" id="modeBadge">COMPUTER AUCTION</div></header>
 <main class="wrap">
 <section id="setup">
- <div class="hero hero-video-only"><div class="hero-video-bg" aria-hidden="true"><iframe id="introVideo" src="https://www.youtube-nocookie.com/embed/kYWEc-CAgds?autoplay=1&mute=1&loop=1&playlist=kYWEc-CAgds&controls=0&rel=0&modestbranding=1&playsinline=1&start=20&enablejsapi=1&origin=https%3A%2F%2Fauction-game-gilt.vercel.app" title="IPL Auction Arena introduction background video" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>
+ <div class="hero hero-video-only"><div class="hero-video-bg" aria-hidden="true"><iframe id="introVideo" src="https://www.youtube-nocookie.com/embed/kYWEc-CAgds?autoplay=1&mute=1&loop=1&playlist=kYWEc-CAgds&controls=0&rel=0&modestbranding=1&playsinline=1&start=20&enablejsapi=1&origin=https%3A%2F%2Fauction-game-gilt.vercel.app" title="IPL Auction Arena introduction background video" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div><button type="button" class="intro-audio-toggle" id="introAudioToggle" aria-pressed="false">UNMUTE</button></div>
  <section class="panel" id="modePicker" style="margin-bottom:18px">
  <div class="eyebrow">CHOOSE YOUR GAME MODE</div><h2>How do you want to play?</h2>
  <div class="grid" style="margin-top:14px">
@@ -400,22 +400,32 @@ window.resolveAuctionPlayerPhoto=resolveAuctionPlayerPhoto;
 // Warm the portrait cache for every player without blocking auction entry.
 (async()=>{let i=0;const workers=Array.from({length:4},async()=>{while(i<PLAYERS.length){const p=PLAYERS[i++];p.image=await resolveAuctionPlayerPhoto(p);}});await Promise.all(workers);DHONI.image=await resolveAuctionPlayerPhoto(DHONI);})();
 const $=id=>document.getElementById(id);
-// Intro starts muted for browser autoplay; a tap/click on the video enables its sound.
-let introStopped=false;
-const introFrame=$('introVideo');
+// Intro autoplays muted; the dedicated button controls sound without restarting playback.
+let introStopped=false,introIsMuted=true;
+const introFrame=$('introVideo'),introAudioToggle=$('introAudioToggle');
 const introOrigin='https://www.youtube-nocookie.com';
 function introCommand(func,args=[]){
  if(introFrame?.contentWindow)introFrame.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),introOrigin);
 }
-$('introVideo')?.closest('.hero-video-only')?.addEventListener('click',()=>{
+function renderIntroAudioToggle(){
+ if(!introAudioToggle)return;
+ introAudioToggle.textContent=introIsMuted?'UNMUTE':'MUTE';
+ introAudioToggle.setAttribute('aria-pressed',String(!introIsMuted));
+}
+introAudioToggle?.addEventListener('click',event=>{
+ event.stopPropagation();
  if(introStopped)return;
- introCommand('unMute');
- introCommand('setVolume',[100]);
+ introIsMuted=!introIsMuted;
+ if(introIsMuted)introCommand('mute');
+ else{introCommand('unMute');introCommand('setVolume',[100]);}
+ renderIntroAudioToggle();
 });
 window.stopIntroVideo=()=>{
  introStopped=true;
+ introIsMuted=true;
  introCommand('mute');
  introCommand('pauseVideo');
+ renderIntroAudioToggle();
 };
 let teams=[],pool=[],current=null,lot=0,me=null,mode='mega',timerSeconds=10,timerHandle=null,phaseHandle=null,secondsLeft=10,started=false,finished=false,log=[];
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
