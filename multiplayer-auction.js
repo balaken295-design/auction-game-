@@ -7,24 +7,33 @@ let db=null;
 function ensureDb(){if(!db)db=getFirestore(getApp());return db;}
 const $=id=>document.getElementById(id);
 let stop=null, clock=null, roomId=null, currentUser=null, latestRoom=null, latestState=null, busy=false, serverOffsetMs=0;
-let voiceEnabled=false,lastVoicePlayer='',lastVoiceLog='',lastCountdownMark=0,photoPlayerName='';
+let voiceEnabled=false,lastVoicePlayer='',lastVoiceLog='',lastCountdownMark=0,photoPlayerName='',selectedArenaVoiceURI='';
 const playerPhotoCache=new Map();
+function refreshArenaVoices(){
+ const select=$('multiVoiceSelect');if(!select||!('speechSynthesis' in window))return;
+ const voices=window.speechSynthesis.getVoices();
+ const previous=selectedArenaVoiceURI||select.value;
+ select.innerHTML='';
+ voices.filter(v=>/^en(-|_)/i.test(v.lang)).forEach(v=>{const option=document.createElement('option');option.value=v.voiceURI;option.textContent=v.name+' ('+v.lang+')';select.append(option)});
+ if(!select.options.length)voices.forEach(v=>{const option=document.createElement('option');option.value=v.voiceURI;option.textContent=v.name+' ('+v.lang+')';select.append(option)});
+ const preferred=voices.find(v=>v.voiceURI===previous)||voices.find(v=>/^en-IN/i.test(v.lang))||voices.find(v=>/^en-GB/i.test(v.lang))||voices.find(v=>/^en-US/i.test(v.lang));
+ if(preferred){select.value=preferred.voiceURI;selectedArenaVoiceURI=preferred.voiceURI;}
+}
 function speakArena(line){
  if(!voiceEnabled||!('speechSynthesis' in window))return;
- // Queue calls in order: SOLD/UNSOLD must finish before the next lot intro.
  const utterance=new SpeechSynthesisUtterance(line);
- utterance.lang='en-IN';utterance.rate=.91;utterance.pitch=.82;utterance.volume=1;
+ utterance.rate=.94;utterance.pitch=1;utterance.volume=1;
  const voices=window.speechSynthesis.getVoices();
- const voice=voices.find(v=>/^en-IN$/i.test(v.lang))||voices.find(v=>/^en-GB$/i.test(v.lang))||voices.find(v=>/^en-US$/i.test(v.lang));
- if(voice)utterance.voice=voice;
+ const voice=voices.find(v=>v.voiceURI===selectedArenaVoiceURI)||voices.find(v=>/^en-IN/i.test(v.lang))||voices.find(v=>/^en-GB/i.test(v.lang))||voices.find(v=>/^en-US/i.test(v.lang));
+ if(voice){utterance.voice=voice;utterance.lang=voice.lang;}else utterance.lang='en-IN';
  window.speechSynthesis.speak(utterance);
 }
-function enableArenaVoice(){
+function toggleArenaVoice(){
  if(!('speechSynthesis' in window)){const b=$('multiVoiceButton');if(b)b.textContent='VOICE NOT SUPPORTED';return;}
- voiceEnabled=true;
- const b=$('multiVoiceButton');if(b){b.textContent='🔊 RAJA VOICE ON';b.classList.add('active')}
- speakArena('Welcome to the arena. I am Raja, your auctioneer. Let the bidding begin!');
- if(latestState?.currentPlayer)speakArena('Now presenting '+latestState.currentPlayer.name+'. '+latestState.currentPlayer.role+'. Base price '+money(latestState.currentPlayer.base)+' crore. Do I hear an opening bid?');
+ voiceEnabled=!voiceEnabled;
+ if(!voiceEnabled)window.speechSynthesis.cancel();
+ const b=$('multiVoiceButton');if(b){b.textContent=voiceEnabled?'🔊 AUCTION VOICE ON':'🔇 AUCTION VOICE OFF';b.classList.toggle('active',voiceEnabled)}
+ if(voiceEnabled){refreshArenaVoices();speakArena('Welcome to the arena. I am Raja, your auctioneer. Let the bidding begin!');}
 }
 function processAuctionVoice(state){
  if(!state)return;
@@ -119,7 +128,7 @@ function ensurePanel(){
      <div class="multi-player-poster"><div class="multi-poster-ribbon">NOW ON THE BLOCK</div><div class="multi-player-photo" id="multiAvatar">IPL</div><div class="multi-poster-footer">IPL 2027 · PLAYER LOT</div></div>
      <div class="multi-player-info"><div class="eyebrow">CURRENT PLAYER</div><h2 id="multiPlayerName">Waiting for host</h2><p class="muted" id="multiPlayerMeta">The host will start the auction.</p><div class="player-stats" id="multiPlayerStats"></div><p class="muted" id="multiLastTeam">LAST IPL TEAM · —</p><div class="multi-price-panel"><small>CURRENT BID</small><div class="price" id="multiPrice">₹ —</div><p class="muted" id="multiBidLeader">No active bid</p></div></div>
     </div>
-    <div class="multi-action-strip"><div class="multi-countdown-box"><small>TIME LEFT</small><div class="timer-readout" id="multiCountdown">00:10</div></div><div class="bidbar"><button id="multiVoiceButton" class="ghost">🔊 ENABLE RAJA’S VOICE</button><button id="multiBidButton" disabled>PLACE BID</button><button id="multiPassButton" class="ghost" disabled>PASS</button></div></div>
+    <div class="multi-action-strip"><div class="multi-countdown-box"><small>TIME LEFT</small><div class="timer-readout" id="multiCountdown">00:10</div></div><div class="bidbar"><button id="multiVoiceButton" class="ghost">🔇 AUCTION VOICE OFF</button><select id="multiVoiceSelect" aria-label="Auctioneer voice" title="Choose auctioneer voice" style="max-width:190px;min-width:120px"></select><button id="multiBidButton" disabled>PLACE BID</button><button id="multiPassButton" class="ghost" disabled>PASS</button></div></div>
     <p class="muted" id="multiFeedback" aria-live="polite"></p>
    </section>
    <aside class="multi-control-column">
@@ -132,7 +141,7 @@ function ensurePanel(){
  </section>`;
  $("roomPanel")?.append(panel);
  $("roomStartButton")?.addEventListener("click",()=>{});
- $("multiVoiceButton").onclick=enableArenaVoice;
+ $("multiVoiceButton").onclick=toggleArenaVoice;\n $("multiVoiceSelect").onchange=e=>{selectedArenaVoiceURI=e.target.value;if(voiceEnabled)speakArena("Auctioneer voice changed.")};\n refreshArenaVoices();if("speechSynthesis" in window)window.speechSynthesis.addEventListener("voiceschanged",refreshArenaVoices);
  $("multiBidButton").onclick=placeBid;
  $("multiPassButton").onclick=passOnPlayer;
  $("multiTimer10").onclick=()=>changeTimer(10);
@@ -188,7 +197,7 @@ function render(){
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
  $("multiPurse").textContent="₹"+money(team?.purse)+" Cr";
  $("multiSlots").textContent=(team?.squad?.length||0)+" / "+(team?.maxSlots||25);
- const activeSeat=state.highBidderUid?latestRoom?.members?.[state.highBidderUid]?.seatIndex:null;
+ const leadingMember=state.highBidderUid?latestRoom?.members?.[state.highBidderUid]:null;\n const aiLeading=!!state.highBidderUid&&!leadingMember;\n const activeSeat=leadingMember?.seatIndex??null;\n $("multiStandings").classList.toggle("ai-bidding",aiLeading);
  $("multiStandings").innerHTML=Array.from({length:10},(_,f)=>{const franchise=FRANCHISES[f]?.id||"TEAM";return '<section class="multi-franchise-group"><header><b>'+escapeHtml(franchise)+'</b><small>FRANCHISE</small></header><div class="multi-franchise-seats">'+[0,1,2].map(slot=>{const index=f*3+slot,t=state.teams?.[index],member=Object.values(latestRoom?.members||{}).find(x=>x.seatIndex===index),active=activeSeat===index;return '<article class="multi-seat-card '+(active?'active-bid':'')+' '+(member?'occupied':'open')+'"><div class="multi-seat-top"><b>'+escapeHtml(franchise)+' '+(slot+1)+'</b><span>'+(active?'🔴 LIVE':member?'● JOINED':'○ OPEN')+'</span></div><div class="multi-paddle-stage"><div class="multi-paddle '+(active?'raised':'')+'" style="--paddle-color:'+paddleColor(franchise)+'" aria-label="'+escapeHtml(franchise)+' '+(slot+1)+' '+(active?'paddle raised':'paddle down')+'"><span>'+escapeHtml(franchise)+'</span></div><small>'+(active?'BID RAISED':'PADDLE DOWN')+'</small></div><strong class="multi-seat-purse">₹'+money(t?.purse)+' Cr</strong><small>'+(t?.squad?.length||0)+' / '+(t?.maxSlots||25)+' PLAYERS</small><div class="multi-seat-progress"><i style="width:'+Math.min(100,((t?.squad?.length||0)/(t?.maxSlots||25))*100)+'%"></i></div><div class="multi-seat-last">'+(t?.squad?.length?'Last buy: '+escapeHtml(t.squad[t.squad.length-1].name):member?escapeHtml(member.name):'Waiting for player')+'</div></article>'}).join("")+'</div></section>'}).join("");
  $("multiParticipants").innerHTML=Object.values(latestRoom?.members||{}).map(x=>'<span class="member-chip">'+escapeHtml(x.name)+' · '+escapeHtml(teamLabel(x.seatIndex))+'</span>').join("");
  $("multiLog").innerHTML=(state.log||[]).slice().reverse().map(x=>'<div>'+escapeHtml(x)+'</div>').join("");
