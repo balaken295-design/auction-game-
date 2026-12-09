@@ -79,9 +79,9 @@ async function findPublic(){
  if(!selected){selected=code();await setDoc(doc(db,'rooms',selected),{roomId:selected,visibility:'public',format:format(),status:'waiting',hostUid:user.uid,createdAt:serverTimestamp(),members:{[user.uid]:{uid:user.uid,name:name(),seatIndex:selectedSeatIndex({}),joinedAt:Date.now()}},auctionState:null});}
  joinRoomScreen(selected);listen(selected);
 }
-function joinRoomScreen(id){showLobby();$('roomPanel').classList.remove('hidden');$('roomActions').classList.add('hidden');$('roomCodeValue').textContent=id;mountMultiplayerAuction(id,user)}
+function joinRoomScreen(id){window.stopIntroVideo?.();showLobby();$('roomPanel').classList.remove('hidden');$('roomActions').classList.add('hidden');$('roomCodeValue').textContent=id;mountMultiplayerAuction(id,user)}
 async function leaveRoom(){roomUnsub?.();roomUnsub=null;unmountMultiplayerAuction();activeRoom=null;$('roomPanel').classList.add('hidden');$('roomActions').classList.remove('hidden');status('Choose an online mode');}
-async function startRoom(){if(!activeRoom||activeRoom.hostUid!==user.uid)return;await startMultiplayerAuction(activeRoom.id,user,activeRoom.format||format());status('Live multiplayer auction started.');}
+async function startRoom(){window.stopIntroVideo?.();if(!activeRoom||activeRoom.hostUid!==user.uid)return;await startMultiplayerAuction(activeRoom.id,user,activeRoom.format||format());status('Live multiplayer auction started.');}
 async function boot(){
  // Keep room controls usable on slow mobile networks. Authentication is retried
  // when the user actually creates or joins a room.
