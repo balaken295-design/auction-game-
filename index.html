@@ -170,6 +170,21 @@ button,select,input{touch-action:manipulation}
 @media(max-width:850px){.multi-arena-layout{grid-template-columns:1fr}.multi-control-column{grid-template-columns:repeat(2,minmax(0,1fr))}.multi-franchise-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.multi-live-board{gap:12px}.multi-arena-stage{padding:13px;border-radius:15px}.multi-player-walkout{grid-template-columns:1fr;gap:14px}.multi-player-poster{max-width:260px;width:100%;margin:0 auto}.multi-player-photo{height:250px}.multi-player-info{text-align:center}.multi-player-info .player-stats{margin:12px auto}.multi-price-panel{margin:0 auto}.multi-action-strip{justify-content:center}.multi-action-strip .bidbar{justify-content:center;width:100%}.multi-action-strip .bidbar button{flex:1 1 125px}.multi-control-column{grid-template-columns:1fr}.multi-franchise-grid{grid-template-columns:1fr}.multi-franchise-seats{grid-template-columns:repeat(3,minmax(0,1fr))}.multi-seat-card{padding:7px 5px}.multi-seat-top{display:block}.multi-seat-top span{display:block;margin-top:3px}.multi-team-board{padding:12px}.multi-history-grid{grid-template-columns:1fr}.multi-board-heading h2{font-size:27px}}
 
+
+/* Live auction paddles: every one of the 30 seats has its own rising team paddle */
+.multi-paddle-stage{height:76px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;margin:3px 0 6px;position:relative;perspective:500px}
+.multi-paddle-stage:before{content:'';position:absolute;bottom:18px;width:78%;height:2px;background:linear-gradient(90deg,transparent,#d7b46a88,transparent)}
+.multi-paddle{width:43px;height:43px;border-radius:50%;display:grid;place-items:center;position:relative;z-index:1;background:radial-gradient(circle at 32% 25%,#fff8,var(--paddle-color) 32%,#151b28 100%);border:3px solid #f0d18a;box-shadow:0 4px 9px #0009,inset 0 0 0 2px #101827;transform:translateY(21px) rotateX(22deg);transform-origin:50% 100%;transition:transform .32s cubic-bezier(.2,.9,.25,1.35),filter .25s,box-shadow .25s;filter:saturate(.72) brightness(.72)}
+.multi-paddle:after{content:'';position:absolute;top:35px;left:17px;width:7px;height:31px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,#7d5527,#f1d08a 45%,#76502a);box-shadow:0 3px 5px #0008}
+.multi-paddle span{font:900 10px/1 'Barlow Condensed',sans-serif;color:#101827;text-shadow:0 1px #fff8;letter-spacing:.2px}
+.multi-paddle-stage>small{position:relative;z-index:2;font-size:7px;line-height:1;color:#91a0b4;letter-spacing:.8px;font-weight:900}
+.multi-paddle.raised{transform:translateY(-8px) rotateX(0) rotateZ(-5deg);filter:saturate(1.2) brightness(1.18);box-shadow:0 0 0 4px color-mix(in srgb,var(--paddle-color) 28%,transparent),0 0 22px var(--paddle-color),0 8px 13px #000b}
+.multi-paddle.raised span{color:#fff;text-shadow:0 1px 4px #000}
+.multi-seat-card.active-bid .multi-paddle-stage>small{color:#ffe29b;text-shadow:0 0 9px #ffc85b}
+.multi-seat-card.active-bid{animation:bidSeatPulse .9s ease-in-out infinite alternate}
+@keyframes bidSeatPulse{from{box-shadow:0 0 9px #ffcf5a22}to{box-shadow:0 0 22px #ffcf5a66}}
+@media(max-width:560px){.multi-paddle-stage{height:70px}.multi-paddle{width:37px;height:37px}.multi-paddle:after{top:30px;left:14px;height:29px}.multi-paddle span{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.multi-paddle,.multi-seat-card.active-bid{transition:none;animation:none}}
 </style></head>
 <body>
 <header><div class="brand"><div class="brand-mark">🏏</div> AUCTION ARENA <span style="color:var(--gold)">27</span></div><div class="pill" id="modeBadge">COMPUTER AUCTION</div></header>
