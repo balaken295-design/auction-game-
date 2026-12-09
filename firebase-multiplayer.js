@@ -58,7 +58,8 @@ async function boot(){
  try{status('Connecting to Firebase…');await signInAnonymously(auth);user=auth.currentUser;status('Connected · choose a mode')}
  catch(e){status('Firebase setup error: '+e.message);['createPrivate','joinPrivate','findPublic'].forEach(id=>$(id).disabled=true)}
 }
-$('modeAI').onclick=()=>{leaveRoom();showSetup()};\n$('backToAI').onclick=()=>{leaveRoom();showSetup()};
+$('modeAI').onclick=()=>{leaveRoom();showSetup()};
+$('backToAI').onclick=()=>{leaveRoom();showSetup()};
 $('modePrivate').onclick=()=>{showLobby();$('roomActions').classList.remove('hidden')};
 $('modePublic').onclick=async()=>{showLobby();status('Finding a public room…');try{await findPublic()}catch(e){status(e.message)}};
 $('createPrivate').onclick=async()=>{try{await createPrivate()}catch(e){status(e.message)}};
