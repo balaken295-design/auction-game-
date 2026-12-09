@@ -33,7 +33,7 @@ function toggleArenaVoice(){
  voiceEnabled=!voiceEnabled;
  if(!voiceEnabled)window.speechSynthesis.cancel();
  const b=$('multiVoiceButton');if(b){b.textContent=voiceEnabled?'🔊 AUCTION VOICE ON':'🔇 AUCTION VOICE OFF';b.classList.toggle('active',voiceEnabled)}
- if(voiceEnabled){refreshArenaVoices();speakArena('Welcome to the arena. I am Raja, your auctioneer. Let the bidding begin!');}
+ if(voiceEnabled){refreshArenaVoices();speakArena('Welcome to the arena. I am your auctioneer. Let the bidding begin!');}
 }
 function processAuctionVoice(state){
  if(!state)return;
@@ -59,16 +59,12 @@ function processAuctionVoice(state){
 function loadPlayerPhoto(player){
  if(!player)return;
  const avatar=$('multiAvatar');if(!avatar)return;
- if(photoPlayerName===player.name)return;
+ if(photoPlayerName===player.name&&avatar.querySelector('img'))return;
  photoPlayerName=player.name;
  const initials=player.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
  avatar.textContent=initials;
- let request=playerPhotoCache.get(player.name);
- if(!request){
-  request=(async()=>{if(player.image)return player.image;try{const response=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(player.name.replace(/ /g,'_')));if(!response.ok)return '';const data=await response.json();return data?.thumbnail?.source||'';}catch{return '';}})();
-  playerPhotoCache.set(player.name,request);
- }
- request.then(url=>applyPlayerPhoto(player.name,url));
+ (window.resolveAuctionPlayerPhoto?window.resolveAuctionPlayerPhoto(player):Promise.resolve(player.image||''))
+  .then(url=>applyPlayerPhoto(player.name,url)).catch(()=>{});
 }
 function applyPlayerPhoto(name,url){
  if(!url||latestState?.currentPlayer?.name!==name)return;
@@ -122,7 +118,7 @@ function ensurePanel(){
   <div class="multi-board-heading"><div><div class="eyebrow">THE LIVE AUCTION FLOOR</div><h2>PLAYER WALKOUT BOARD</h2><p>Every lot gets its own spotlight. Player portrait, profile, bid and timer stay together on one screen.</p></div><div class="multi-lot-chip" id="multiLot">LOT 01</div></div>
   <div class="multi-arena-layout">
    <section class="multi-arena-stage">
-    <div class="multi-stage-top"><span class="live">LIVE · PLAYER ENTRANCE</span><span class="auctioneer-tag">🎙 RAJA · ARENA AUCTIONEER</span></div>
+    <div class="multi-stage-top"><span class="live">LIVE · PLAYER ENTRANCE</span><span class="auctioneer-tag">🎙 THE AUCTIONEER</span></div>
     <p class="auctioneer-calls">PLAYER INTRO · BID ACCEPTED · GOING ONCE · GOING TWICE · GOING THRICE · SOLD · UNSOLD</p>
     <div class="multi-player-walkout">
      <div class="multi-player-poster"><div class="multi-poster-ribbon">NOW ON THE BLOCK</div><div class="multi-player-photo" id="multiAvatar">IPL</div><div class="multi-poster-footer">IPL 2027 · PLAYER LOT</div></div>
@@ -185,7 +181,7 @@ function render(){
  $("multiLot").textContent="LOT "+Math.min((state.currentIndex||0)+1,state.players.length)+" / "+state.players.length;
  $("multiPlayerName").textContent=p?.name||"Auction completed";
  $("multiPlayerMeta").textContent=p?[p.role,p.country,p.status].filter(Boolean).join(" · ")+" · Base ₹"+money(p.base)+" Cr":"All players have been auctioned.";
- $("multiPlayerStats").innerHTML=p?[["TEST",p.testCaps],["ODI",p.odiCaps],["T20I",p.t20Caps],["IPL MATCHES",p.iplMatches]].map(x=>`<div class="player-stat"><b>${Number(x[1]||0)}</b><small>${x[0]}</small></div>`).join(""):"";
+ $("multiPlayerStats").innerHTML=p?[["TEST CAPS",p.testCaps],["ODI CAPS",p.odiCaps],["T20I CAPS",p.t20Caps],["IPL MATCHES",p.iplMatches]].map(x=>`<div class="player-stat"><b>${Number(x[1]||0)}</b><small>${x[0]}</small></div>`).join(""):"";
  $("multiLastTeam").textContent="LAST IPL TEAM (2026) · "+(p?.lastIplTeam||"Not listed");
  if(p)loadPlayerPhoto(p);else $("multiAvatar").textContent="🏆";
  const displayedBid=Number(state.currentPrice??p?.base??0);
