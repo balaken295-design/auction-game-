@@ -308,13 +308,13 @@ button,select,input{touch-action:manipulation}
   <div class="field"><label>Auction format</label><select id="auctionModeOnline"><option value="mega">Mega Auction · ₹130 Cr per team</option><option value="mini">Mini Auction 2027 · Remaining purse</option></select></div>
   <div class="grid">
    <section class="panel"><h2>Create private room</h2><p class="muted">Generate a six-character room ID and share it with friends.</p><button id="createPrivate">CREATE ROOM</button></section>
-   <section class="panel"><h2>Join private room</h2><div class="field"><label>Room ID</label><input id="joinRoomCode" maxlength="6" placeholder="e.g. A7K2PQ"></div><button id="joinPrivate">JOIN ROOM</button></section>
+   <section class="panel"><h2>Join private room</h2><div class="field"><label>Room ID</label><input id="joinRoomCode" maxlength="6" placeholder="e.g. A7K2PQ"></div><button id="joinPrivate">JOIN ROOM</button> <button id="joinAsAuctioneer" class="ghost">JOIN AS AUCTIONEER</button></section>
   </div>
   <p style="margin-top:14px"><button id="findPublic">FIND PUBLIC ROOM</button> <button id="backToAI" class="ghost">BACK TO AI MODE</button></p>
  </div>
  <section id="roomPanel" class="hidden" style="margin-top:16px">
   <div class="room-head"><div><div class="eyebrow">SHARE THIS ROOM ID</div><div class="room-code" id="roomCodeValue">------</div><div class="muted" id="roomModeValue"></div></div><button id="leaveRoom" class="ghost small">LEAVE ROOM</button></div>
-  <h2>Players in lobby</h2><div class="members" id="roomMembers"></div>
+  <h2>Players in lobby</h2><div class="members" id="roomMembers"></div><h2 style="margin-top:18px">Auctioneer</h2><p class="muted" id="roomAuctioneerStatus">No human auctioneer · automatic auctioneer will take over.</p>
   <h2 style="margin-top:18px">Franchise seats</h2><div id="roomSeats" class="team-roster" style="max-height:280px;overflow:auto"></div>
   <p class="notice">Live multiplayer auction: all participants share the same player, bids, countdown, sold results, team purses and squads. The host controls the auction.</p>
   <button id="roomStartButton" disabled>WAITING FOR PLAYERS</button>

@@ -36,7 +36,7 @@ function toggleArenaVoice(){
  if(voiceEnabled){refreshArenaVoices();speakArena('Welcome to the arena. I am your auctioneer. Let the bidding begin!');}
 }
 function processAuctionVoice(state){
- if(!state)return;
+ if(!state||latestRoom?.auctioneerUid)return;
  const logs=state.log||[];
  const previousIndex=lastVoiceLog?logs.lastIndexOf(lastVoiceLog):-1;
  const freshLines=previousIndex>=0?logs.slice(previousIndex+1):logs.slice(-1);
@@ -129,7 +129,7 @@ function ensurePanel(){
    </section>
    <aside class="multi-control-column">
     <section class="panel multi-my-franchise"><div class="eyebrow">YOUR FRANCHISE SEAT</div><h2 id="multiTeamName">—</h2><div class="mini-stat"><div class="stat"><small>Remaining purse</small><b id="multiPurse">₹0 Cr</b></div><div class="stat"><small>Squad</small><b id="multiSlots">0 / 25</b></div></div></section>
-    <section class="panel multi-host-controls"><div class="eyebrow">AUCTION CONTROL DESK</div><h2>Host controls</h2><div class="bidbar"><span class="pill">NO COUNTDOWN · HOST CONTROLLED</span><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="ghost small" id="multiSkip">CLOSE LOT</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">Only the room host can close the current lot. Bidding stays open until the host closes it.</p></section>
+    <section class="panel multi-host-controls"><div class="eyebrow">AUCTIONEER CONTROL DESK</div><h2 id="multiAuctioneerTitle">Auctioneer controls</h2><div class="bidbar"><span class="pill">MANUAL · NO COUNTDOWN</span><button class="ghost small" id="multiSold">SOLD</button><button class="danger small" id="multiUnsold">UNSOLD</button><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">The auctioneer decides when each lot closes.</p></section>
    </aside>
   </div>
   <section class="multi-team-board"><div class="multi-board-heading"><div><div class="eyebrow">30 FRANCHISE SEATS · LIVE STATUS</div><h2>THE FRANCHISE WALL</h2><p>All ten franchises, with three independently bidding seats each.</p></div><div class="multi-board-legend"><span><i class="seat-dot live-dot"></i> Active bidder</span><span><i class="seat-dot"></i> Waiting</span></div><div id="multiAiPaddle" class="multi-ai-paddle" hidden><span class="multi-ai-paddle-disc">AI</span><b>AI BIDDER · PADDLE RAISED</b></div></div><div id="multiStandings" class="multi-franchise-grid"></div></section>
@@ -144,11 +144,14 @@ function ensurePanel(){
  $("multiPassButton").onclick=passOnPlayer;
  $("multiPause").onclick=pauseAuction;
  $("multiResume").onclick=resumeAuction;
- $("multiSkip").onclick=()=>settleLot(true);
+ $("multiSold").onclick=()=>settleLot("sold");
+ $("multiUnsold").onclick=()=>settleLot("unsold");
  $("multiEnd").onclick=endAuction;
  return panel;
 }
 function isHost(){return latestRoom?.hostUid===currentUser?.uid}
+function isAuctioneer(){return latestRoom?.auctioneerUid===currentUser?.uid}
+function canControlAuction(){return isAuctioneer()||(!latestRoom?.auctioneerUid&&isHost())}
 function myMember(){return latestRoom?.members?.[currentUser?.uid]||null}
 function myTeam(state){const m=myMember();return m?state.teams?.[m.seatIndex]:null}
 function canAfford(team,p,price){
@@ -159,8 +162,13 @@ function render(){
  const panel=ensurePanel();panel.classList.remove("hidden");
  const m=myMember(),state=latestState;
  $("multiMySeat").textContent=m?"Your seat: "+teamLabel(m.seatIndex)+" · "+(m.name||"Player"):"You are not listed in this room.";
- $("multiHostNote").textContent=isHost()?"You control when each lot closes.":"The auctioneer controls when each lot closes.";
- ["multiPause","multiResume","multiSkip","multiEnd"].forEach(id=>$(id).disabled=!isHost()||!state);
+ const controller=canControlAuction();
+ $("multiHostNote").textContent=isAuctioneer()?"You are the human auctioneer. Use SOLD or UNSOLD to close each lot.":latestRoom?.auctioneerUid?"Human auctioneer: "+(latestRoom.auctioneerName||"joined")+".":"Automatic voice auctioneer is active; the room host controls SOLD/UNSOLD.";
+ $("multiAuctioneerTitle").textContent=isAuctioneer()?"Human auctioneer desk":latestRoom?.auctioneerUid?"Auctioneer desk · read only":"Automatic auctioneer · host controls";
+ ["multiSold","multiUnsold"].forEach(id=>{const el=$(id);if(el)el.disabled=!controller||!state||state.phase!=="bidding"});
+ $("multiPause").disabled=!controller||!state||state.phase!=="bidding";
+ $("multiResume").disabled=!controller||!state||state.phase!=="paused";
+ $("multiEnd").disabled=!controller||!state||state.phase==="completed";
  if(!state){
   $("multiPhase").textContent="LOBBY";
   $("multiPlayerName").textContent="Waiting for host";
@@ -219,7 +227,7 @@ async function mutateState(mutator){
  await runTransaction(db,async tx=>{
   const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
   const room=snap.data(),state=room.auctionState;
-  if(room.hostUid!==currentUser.uid)throw new Error("Only the room host can do this.");
+  if(!(room.auctioneerUid===currentUser.uid||(!room.auctioneerUid&&room.hostUid===currentUser.uid)))throw new Error("Only the assigned auctioneer can control the auction.");
   if(!state)throw new Error("Auction has not started.");
   const next=mutator(structuredClone(state),room);
   tx.update(ref,{auctionState:{...next,updatedAt:Date.now()}});
@@ -263,25 +271,25 @@ async function passOnPlayer(){
  }catch(e){$("multiFeedback").textContent=e.message}
  finally{busy=false;render()}
 }
-async function settleLot(force){
- if(!isHost()||busy||!latestState||latestState.phase!=="bidding")return;
+async function settleLot(result){
+ if(!canControlAuction()||busy||!latestState||latestState.phase!=="bidding")return;
  busy=true;
  try{
   const ref=doc(db,"rooms",roomId);
   await runTransaction(db,async tx=>{
    const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
    const room=snap.data(),s=room.auctionState;
-   if(room.hostUid!==currentUser.uid||!s||s.phase!=="bidding")return;
+   if(!(room.auctioneerUid===currentUser.uid||(!room.auctioneerUid&&room.hostUid===currentUser.uid))||!s||s.phase!=="bidding")return;
     const p=s.currentPlayer,teams=s.teams.map(t=>({...t,squad:[...(t.squad||[])]}));
    let line;
-   if(s.highBidderUid&&p){
+   if(result==="sold"&&s.highBidderUid&&p){
     const member=room.members?.[s.highBidderUid],team=member?teams[member.seatIndex]:null;
     if(team&&canAfford(team,p,s.currentPrice)){
      team.purse=Math.round((team.purse-s.currentPrice)*100)/100;team.spent=Math.round((team.spent+s.currentPrice)*100)/100;
      team.squad.push({...p,paid:s.currentPrice});if(p.country!=="India")team.overseas++;
      line="SOLD: "+p.name+" to "+team.id+" for ₹"+money(s.currentPrice)+" Cr.";
     }else line="UNSOLD: "+p.name+" (winning team no longer eligible).";
-   }else line="UNSOLD: "+(p?.name||"Player")+" — no bids.";
+   }else line="UNSOLD: "+(p?.name||"Player")+(s.highBidderUid?" — auctioneer marked unsold.":" — no bids.");
    const nextIndex=(s.currentIndex||0)+1,nextPlayer=s.players[nextIndex]||null;
    const next={...s,teams,currentIndex:nextIndex,currentPlayer:nextPlayer,currentPrice:Number(nextPlayer?.base||0),highBidderUid:null,highBidderTeam:null,passedUids:[],phase:nextPlayer?"bidding":"completed",timerStartedAt:nextPlayer?serverTimestamp():null,durationMs:Number(s.timerSeconds||10)*1000,serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),line,...(nextPlayer?["Next lot: "+nextPlayer.name+". Base price ₹"+money(nextPlayer.base)+" Cr."]:["Auction completed."])],updatedAt:Date.now()};
    tx.update(ref,{auctionState:next});
@@ -294,13 +302,15 @@ async function changeTimer(seconds){
  try{await mutateState(s=>({...s,timerSeconds:seconds,timerStartedAt:serverTimestamp(),durationMs:seconds*1000,serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Host set the bidding timer to "+seconds+" seconds."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 async function pauseAuction(){
+ if(!canControlAuction())return;
  try{await mutateState(s=>({...s,phase:"paused",remainingMs:Math.max(0,deadlineMs(s)-serverNowMs()),serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Auction paused by host."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 async function resumeAuction(){
+ if(!canControlAuction())return;
  try{await mutateState(s=>({...s,phase:"bidding",timerStartedAt:serverTimestamp(),durationMs:Math.max(1000,Number(s.remainingMs||s.timerSeconds*1000)),serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Auction resumed by host."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 async function endAuction(){
- if(!isHost()||!confirm("End this auction for everyone?"))return;
+ if(!canControlAuction()||!confirm("End this auction for everyone?"))return;
  try{await mutateState(s=>({...s,phase:"completed",timerStartedAt:null,serverNow:serverTimestamp(),log:[...(s.log||[]).slice(-35),"Host ended the auction."]}))}catch(e){$("multiFeedback").textContent=e.message}
 }
 export async function startMultiplayerAuction(id,user,format){
@@ -311,13 +321,14 @@ export async function startMultiplayerAuction(id,user,format){
   const room=snap.data();if(room.hostUid!==user.uid)throw new Error("Only the host can start the auction.");
   if(Object.keys(room.members||{}).length<1)throw new Error("At least one participant is required.");
   if(room.status!=="waiting")throw new Error("This room has already started.");
-  const auctionState={...makeInitialState(format),timerStartedAt:serverTimestamp(),serverNow:serverTimestamp()};
+  const auctionState={...makeInitialState(format),auctioneerMode:room.auctioneerUid?"human":"computer",auctioneerUid:room.auctioneerUid||null,timerStartedAt:serverTimestamp(),serverNow:serverTimestamp()};
   tx.update(ref,{status:"auction",startedAt:serverTimestamp(),auctionState});
  });
 }
 export function mountMultiplayerAuction(id,user){
  ensureDb();
  roomId=id;currentUser=user;
+ if(!latestRoom?.auctioneerUid)voiceEnabled=true;
  ensurePanel().classList.remove("hidden");
  stop?.();clearInterval(clock);
  stop=onSnapshot(doc(db,"rooms",id),snap=>{
