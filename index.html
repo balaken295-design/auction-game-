@@ -318,14 +318,14 @@ button,select,input{touch-action:manipulation}
   <div class="field"><label>Choose your franchise (up to 3 participants per franchise)</label><select id="onlineTeamChoice"><option value="">Choose your exact franchise seat</option><optgroup label="Chennai Super Kings (CSK)"><option value="CSK-1">CSK 1</option><option value="CSK-2">CSK 2</option><option value="CSK-3">CSK 3</option></optgroup><optgroup label="Delhi Capitals (DC)"><option value="DC-1">DC 1</option><option value="DC-2">DC 2</option><option value="DC-3">DC 3</option></optgroup><optgroup label="Gujarat Titans (GT)"><option value="GT-1">GT 1</option><option value="GT-2">GT 2</option><option value="GT-3">GT 3</option></optgroup><optgroup label="Kolkata Knight Riders (KKR)"><option value="KKR-1">KKR 1</option><option value="KKR-2">KKR 2</option><option value="KKR-3">KKR 3</option></optgroup><optgroup label="Lucknow Super Giants (LSG)"><option value="LSG-1">LSG 1</option><option value="LSG-2">LSG 2</option><option value="LSG-3">LSG 3</option></optgroup><optgroup label="Mumbai Indians (MI)"><option value="MI-1">MI 1</option><option value="MI-2">MI 2</option><option value="MI-3">MI 3</option></optgroup><optgroup label="Punjab Kings (PBKS)"><option value="PBKS-1">PBKS 1</option><option value="PBKS-2">PBKS 2</option><option value="PBKS-3">PBKS 3</option></optgroup><optgroup label="Royal Challengers Bengaluru (RCB)"><option value="RCB-1">RCB 1</option><option value="RCB-2">RCB 2</option><option value="RCB-3">RCB 3</option></optgroup><optgroup label="Rajasthan Royals (RR)"><option value="RR-1">RR 1</option><option value="RR-2">RR 2</option><option value="RR-3">RR 3</option></optgroup><optgroup label="Sunrisers Hyderabad (SRH)"><option value="SRH-1">SRH 1</option><option value="SRH-2">SRH 2</option><option value="SRH-3">SRH 3</option></optgroup></select></div>
   <div class="field"><label>Auction format</label><select id="auctionModeOnline"><option value="mega">Mega Auction · ₹130 Cr per team</option><option value="mini">Mini Auction 2027 · Remaining purse</option></select></div>
   <div class="grid">
-   <section class="panel"><h2>Create private room</h2><p class="muted">Generate a six-character room ID and share it with friends.</p><button id="createPrivate">CREATE ROOM</button></section>
-   <section class="panel"><h2>Join private room</h2><div class="field"><label>Room ID</label><input id="joinRoomCode" maxlength="6" placeholder="e.g. A7K2PQ"></div><button id="joinPrivate">JOIN ROOM</button> <button id="joinAsAuctioneer" class="ghost">JOIN AS AUCTIONEER</button></section>
+   <section class="panel"><h2>Create private room</h2><p class="muted">Generate a six-character room ID and share it with friends.</p><div class="field"><label for="privateAuctioneerMode">Auctioneer mode</label><select id="privateAuctioneerMode"><option value="computer">Computer Auctioneer · automatic bidding calls and settlement</option><option value="manual">Manual Auctioneer · separate person controls SOLD / UNSOLD</option></select></div><p class="muted">If Manual is selected and no human auctioneer joins, the computer auctioneer takes over automatically.</p><button id="createPrivate">CREATE ROOM</button></section>
+   <section class="panel"><h2>Join private room</h2><div class="field"><label>Room ID</label><input id="joinRoomCode" maxlength="6" placeholder="e.g. A7K2PQ"></div><button id="joinPrivate">JOIN ROOM</button></section>
   </div>
   <p style="margin-top:14px"><button id="findPublic">FIND PUBLIC ROOM</button> <button id="backToAI" class="ghost">BACK TO AI MODE</button></p>
  </div>
  <section id="roomPanel" class="hidden" style="margin-top:16px">
   <div class="room-head"><div><div class="eyebrow">SHARE THIS ROOM ID</div><div class="room-code" id="roomCodeValue">------</div><div class="muted" id="roomModeValue"></div></div><button id="leaveRoom" class="ghost small">LEAVE ROOM</button></div>
-  <h2>Players in lobby</h2><div class="members" id="roomMembers"></div><h2 style="margin-top:18px">Auctioneer</h2><p class="muted" id="roomAuctioneerStatus">No human auctioneer · automatic auctioneer will take over.</p>
+  <h2>Players in lobby</h2><div class="members" id="roomMembers"></div><h2 style="margin-top:18px">Auctioneer</h2><p class="muted" id="roomAuctioneerStatus">Computer auctioneer is selected.</p><p class="muted" id="roomAuctioneerModeHelp">A separate person can join as the manual auctioneer.</p><button id="roomJoinAuctioneer" class="ghost">JOIN THIS ROOM AS AUCTIONEER</button>
   <h2 style="margin-top:18px">Franchise seats</h2><div id="roomSeats" class="team-roster" style="max-height:280px;overflow:auto"></div>
   <p class="notice">Live multiplayer auction: all participants share the same player, bids, countdown, sold results, team purses and squads. The host controls the auction.</p>
   <button id="roomStartButton" disabled>WAITING FOR PLAYERS</button>
@@ -391,20 +391,43 @@ window.AUCTION_DATA={PLAYERS,DHONI,TEAMS};
 
 // Shared player-photo resolver: Wikipedia portrait first, Wikimedia Commons fallback.
 const auctionPhotoCache=new Map();
+const PLAYER_WIKIPEDIA_TITLES={
+ 'Daryl Mitchell':'Daryl_Mitchell_(cricketer)',
+ 'Jake Fraser-McGurk':'Jake_Fraser-McGurk',
+ 'Ben Stokes':'Ben_Stokes',
+ 'Rachin Ravindra':'Rachin_Ravindra',
+ 'Wanindu Hasaranga':'Wanindu_Hasaranga'
+};
+function normalizedPhotoText(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
 async function resolveAuctionPlayerPhoto(player){
  if(!player)return '';
  if(player.image)return player.image;
  if(auctionPhotoCache.has(player.name))return auctionPhotoCache.get(player.name);
  const task=(async()=>{
-  const title=encodeURIComponent(player.name.replace(/ /g,'_'));
+  const expected=normalizedPhotoText(player.name);
+  const title=PLAYER_WIKIPEDIA_TITLES[player.name]||encodeURIComponent(player.name.replace(/ /g,'_'));
   try{
    const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+title);
-   if(r.ok){const d=await r.json();const src=d?.thumbnail?.source||d?.originalimage?.source;if(src)return src;}
+   if(r.ok){
+    const d=await r.json(),pageTitle=normalizedPhotoText(d?.title),description=normalizedPhotoText(d?.description);
+    const nameMatches=pageTitle.includes(expected)||expected.split(' ').every(part=>pageTitle.includes(part));
+    const cricketContext=/cricketer|cricket/.test(description+' '+pageTitle);
+    const src=d?.thumbnail?.source||d?.originalimage?.source;
+    if(src&&nameMatches&&cricketContext)return src;
+   }
   }catch{}
   try{
-   const q=encodeURIComponent('"'+player.name+'" cricketer');
-   const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+q+'&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=900&format=json&origin=*';
-   const r=await fetch(url);if(r.ok){const d=await r.json();const pages=Object.values(d?.query?.pages||{});const preferred=pages.find(x=>/portrait|player|cricket/i.test(x.title||''))||pages[0];return preferred?.imageinfo?.[0]?.thumburl||preferred?.imageinfo?.[0]?.url||'';}
+   const q=encodeURIComponent('"'+player.name+'" cricketer portrait');
+   const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+q+'&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url&iiurlwidth=900&format=json&origin=*';
+   const r=await fetch(url);
+   if(r.ok){
+    const d=await r.json(),pages=Object.values(d?.query?.pages||{});
+    const preferred=pages.find(x=>{
+     const file=normalizedPhotoText((x.title||'').replace(/^File:/i,''));
+     return expected.split(' ').filter(Boolean).every(part=>file.includes(part))&&/cricket|cricketer|player|portrait/.test(file);
+    });
+    if(preferred)return preferred.imageinfo?.[0]?.thumburl||preferred.imageinfo?.[0]?.url||'';
+   }
   }catch{}
   return '';
  })();
