@@ -32,6 +32,9 @@ function showLobby(){ $('onlineLobby')?.classList.remove('hidden'); $('aiSetupGr
 function showSetup(){ $('onlineLobby')?.classList.add('hidden'); $('aiSetupGrid')?.classList.remove('hidden'); $('modePicker')?.classList.remove('hidden'); }
 function roomUI(roomId,data){
  activeRoom={id:roomId,...data};
+ const auctioneerLabel=data.auctioneerUid?(data.auctioneerName||'Human auctioneer'):'Automatic voice auctioneer will take over';
+ if($('roomAuctioneerStatus'))$('roomAuctioneerStatus').textContent=auctioneerLabel;
+ if($('joinAsAuctioneer'))$('joinAsAuctioneer').disabled=!!data.auctioneerUid||data.status!=='waiting';
  $('roomCodeValue').textContent=roomId;
  $('roomModeValue').textContent=(data.format||'mega').toUpperCase()+' AUCTION';
  $('roomMembers').innerHTML=Object.values(data.members||{}).map(m=>'<div class="member-chip">'+safe(m.name)+(m.uid===data.hostUid?' · HOST':'')+'</div>').join('');
@@ -63,6 +66,21 @@ async function ensureSignedIn(){
  }
  if(!user)throw new Error('Firebase authentication did not complete. Please try again.');
  return user;
+}
+async function joinAsAuctioneer(){
+ await ensureSignedIn();
+ const roomId=$('joinRoomCode').value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{6}$/.test(roomId))throw new Error('Enter the 6-character room ID.');
+ await runTransaction(db,async tx=>{
+  const ref=doc(db,'rooms',roomId),snap=await tx.get(ref);
+  if(!snap.exists())throw new Error('Room not found. Check the ID.');
+  const d=snap.data();
+  if(d.status!=='waiting')throw new Error('The auction has already started.');
+  if(d.members?.[user.uid])throw new Error('A franchise seat holder cannot also be the auctioneer. Join with a separate account.');
+  if(d.auctioneerUid&&d.auctioneerUid!==user.uid)throw new Error('A human auctioneer has already joined this room.');
+  tx.update(ref,{auctioneerUid:user.uid,auctioneerName:name(),auctioneerJoinedAt:Date.now()});
+ });
+ joinRoomScreen(roomId);listen(roomId);
 }
 async function joinPrivate(){
  await ensureSignedIn();
@@ -103,6 +121,7 @@ $('backToAI').onclick=()=>{leaveRoom();showSetup()};
 $('modePrivate').onclick=()=>{showLobby();$('roomActions').classList.remove('hidden')};
 $('modePublic').onclick=async()=>{showLobby();status('Finding a public room…');try{await findPublic()}catch(e){status(e.message)}};
 $('createPrivate').onclick=async()=>{const b=$('createPrivate');b.disabled=true;try{await withTimeout(createPrivate(),20000,'Room creation timed out. Check your connection and try again.')}catch(e){const code=e.code||'unknown';status('Could not create room ('+code+'): '+e.message)}finally{b.disabled=false}};
+$('joinAsAuctioneer').onclick=async()=>{const b=$('joinAsAuctioneer');b.disabled=true;status('Joining as auctioneer…');try{await withTimeout(joinAsAuctioneer(),20000,'Auctioneer entry timed out. Try again.')}catch(e){status('Could not join as auctioneer: '+e.message)}finally{b.disabled=false}};
 $('joinPrivate').onclick=async()=>{const b=$('joinPrivate');b.disabled=true;status('Joining room…');try{await withTimeout(joinPrivate(),20000,'Joining timed out. Check your connection and room ID, then try again.')}catch(e){status('Could not join room ('+(e.code||'unknown')+'): '+e.message)}finally{b.disabled=false}};
 $('findPublic').onclick=async()=>{try{status('Finding a public room…');await findPublic()}catch(e){status(e.message)}};
 $('leaveRoom').onclick=leaveRoom;
