@@ -16,9 +16,74 @@ let stopWatchingRoom = null;
 let activeUid = null;
 let activeUser = null;
 let auctionMounted = false;
+let selectedSeason = "2027";
+let selectedAuctionRoom = "room1";
+let selectedRole = "team";
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
 const teamTiles = () => FRANCHISES.map(team => `<div class="team-tile"><b>${team.code}</b><small>${escapeHtml(team.name)}</small></div>`).join("");
 function renderHome() {
+  app.innerHTML = `
+    <section class="dsec-entry">
+      <header class="dsec-heading">
+        <div class="dsec-kicker">🏏 IPL-STYLE LIVE PLAYER AUCTION 🏆</div>
+        <div class="dsec-emblem">DSEC <span>AUCTION</span></div>
+        <p>Select your season &amp; role to enter the auction room ⚡</p>
+      </header>
+      <section class="dsec-entry-card">
+        <div class="dsec-field">
+          <label for="auctionRoomSelect">SELECT AUCTION ROOM</label>
+          <select id="auctionRoomSelect">
+            <option value="room1">Room 1 (Main)</option>
+            <option value="room2">Room 2 (Fresh)</option>
+          </select>
+        </div>
+        <div class="dsec-field">
+          <label for="auctionSeasonSelect">SELECT AUCTION SEASON / YEAR</label>
+          <select id="auctionSeasonSelect">
+            ${Array.from({length:20},(_,i)=>2027-i).map(year=>`<option value="${year}">IPL ${year}${year===2027?" (Active)":""}</option>`).join("")}
+          </select>
+        </div>
+        <div class="dsec-role-label">SELECT YOUR ROLE</div>
+        <div class="dsec-role-grid">
+          <button class="dsec-role ${selectedRole==="auctioneer"?"selected":""}" data-role="auctioneer"><span>🔨</span><b>Auctioneer</b></button>
+          <button class="dsec-role ${selectedRole==="team"?"selected":""}" data-role="team"><span>🏏</span><b>Team Rep</b></button>
+          <button class="dsec-role ${selectedRole==="spectator"?"selected":""}" data-role="spectator"><span>🎟️</span><b>Spectator</b></button>
+        </div>
+        <div class="dsec-field">
+          <label for="adminPin">ADMIN PIN</label>
+          <input id="adminPin" type="password" inputmode="numeric" placeholder="Enter admin PIN (if authorised)" autocomplete="off">
+        </div>
+        <button class="dsec-enter" id="enterAuctionRoom">🏏 ENTER AUCTION ROOM <span>→</span></button>
+        <p class="dsec-footnote">DSEC AUCTION · IPL SEASON ${selectedSeason}</p>
+      </section>
+    </section>`;
+  document.querySelector("#auctionRoomSelect").value = selectedAuctionRoom;
+  document.querySelector("#auctionSeasonSelect").value = selectedSeason;
+  document.querySelector("#auctionRoomSelect").addEventListener("change",e=>selectedAuctionRoom=e.target.value);
+  document.querySelector("#auctionSeasonSelect").addEventListener("change",e=>{selectedSeason=e.target.value;document.querySelector(".dsec-footnote").textContent="DSEC AUCTION · IPL SEASON "+selectedSeason;});
+  document.querySelectorAll("[data-role]").forEach(button=>button.addEventListener("click",()=>{
+    selectedRole=button.dataset.role;
+    document.querySelectorAll("[data-role]").forEach(item=>item.classList.toggle("selected",item.dataset.role===selectedRole));
+  }));
+  document.querySelector("#enterAuctionRoom").addEventListener("click",()=>{
+    if(selectedRole==="spectator"){
+      showNotice("Spectator access is not connected yet. The current room service supports franchise participants and a separate auctioneer.");
+      return;
+    }
+    if(selectedRole==="auctioneer"){
+      renderRoomAccess();
+      const auctioneer=document.querySelector("#auctioneer");
+      if(auctioneer) auctioneer.value="manual";
+      const name=document.querySelector("#createName");
+      if(name) name.placeholder="Auctioneer display name";
+      showNotice("Auctioneer selected. Join an existing room using JOIN AS AUCTIONEER, or create a room and invite the teams.");
+      return;
+    }
+    renderRoomAccess();
+    showNotice("Team Rep selected. Choose your franchise seat and join the private auction room.");
+  });
+}
+function renderRoomAccess() {
   app.innerHTML = `
     <section class="hero">
       <div><div class="eyebrow">The auction floor is yours</div><h1>BUILD YOUR<br><span>CHAMPIONS.</span></h1><p>A fresh, mobile-ready auction experience with dedicated franchise seats, a separate auctioneer role and a player database built for accuracy.</p></div>
@@ -42,7 +107,7 @@ function renderHome() {
     <section class="section-head"><div><div class="eyebrow">Ten franchises · thirty seats</div><h2>Choose your side</h2></div><span class="tag">3 SEATS PER TEAM</span></section>
     <div class="team-grid">${teamTiles()}</div>
     <div class="notice">Live room creation and synchronized bidding are connected. This build currently uses the existing 31-player sample; the audited 700–800 player database, human microphone broadcast and full device testing remain outstanding.</div>`;
-  document.querySelector("#auctioneer").value = auctioneerMode;
+  document.querySelector("#backToDsecEntry")?.addEventListener("click", renderHome);\n  document.querySelector("#auctioneer").value = auctioneerMode;
   document.querySelector("#createSeat").value = selectedSeat;
   document.querySelector("#createSeat").addEventListener("change", e => selectedSeat = e.target.value);
   document.querySelector("#seat").value = selectedSeat;
