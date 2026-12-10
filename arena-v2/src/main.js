@@ -71,6 +71,7 @@ function renderHome() {
       return;
     }
     if(selectedRole==="auctioneer"){
+      auctioneerMode="manual";
       renderRoomAccess();
       const auctioneer=document.querySelector("#auctioneer");
       if(auctioneer) auctioneer.value="manual";
