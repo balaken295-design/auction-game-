@@ -124,12 +124,12 @@ function ensurePanel(){
      <div class="multi-player-poster"><div class="multi-poster-ribbon">NOW ON THE BLOCK</div><div class="multi-player-photo" id="multiAvatar">IPL</div><div class="multi-poster-footer">IPL 2027 · PLAYER LOT</div></div>
      <div class="multi-player-info"><div class="eyebrow">CURRENT PLAYER</div><h2 id="multiPlayerName">Waiting for host</h2><p class="muted" id="multiPlayerMeta">The host will start the auction.</p><div class="player-stats" id="multiPlayerStats"></div><p class="muted" id="multiLastTeam">LAST IPL TEAM · —</p><div class="multi-price-panel"><small>CURRENT BID</small><div class="price" id="multiPrice">₹ —</div><p class="muted" id="multiBidLeader">No active bid</p><p class="multi-next-bid" id="multiNextBid">NEXT BID · —</p></div></div>
     </div>
-    <div class="multi-action-strip"><div class="multi-countdown-box"><small>TIME LEFT</small><div class="timer-readout" id="multiCountdown">00:10</div></div><div class="bidbar"><button id="multiVoiceButton" class="ghost">🔇 AUCTION VOICE OFF</button><select id="multiVoiceSelect" aria-label="Auctioneer voice" title="Choose auctioneer voice" style="max-width:190px;min-width:120px"></select><button id="multiBidButton" disabled>PLACE BID</button><button id="multiPassButton" class="ghost" disabled>PASS</button></div></div>
+    <div class="multi-action-strip"><div class="multi-countdown-box"><small>BIDDING STATUS</small><div class="timer-readout" id="multiCountdown">OPEN</div></div><div class="bidbar"><button id="multiVoiceButton" class="ghost">🔇 AUCTION VOICE OFF</button><select id="multiVoiceSelect" aria-label="Auctioneer voice" title="Choose auctioneer voice" style="max-width:190px;min-width:120px"></select><button id="multiBidButton" disabled>PLACE BID</button><button id="multiPassButton" class="ghost" disabled>PASS</button></div></div>
     <p class="muted" id="multiFeedback" aria-live="polite"></p>
    </section>
    <aside class="multi-control-column">
     <section class="panel multi-my-franchise"><div class="eyebrow">YOUR FRANCHISE SEAT</div><h2 id="multiTeamName">—</h2><div class="mini-stat"><div class="stat"><small>Remaining purse</small><b id="multiPurse">₹0 Cr</b></div><div class="stat"><small>Squad</small><b id="multiSlots">0 / 25</b></div></div></section>
-    <section class="panel multi-host-controls"><div class="eyebrow">AUCTION CONTROL DESK</div><h2>Host controls</h2><div class="bidbar"><button class="timer-choice active" id="multiTimer10">10 SEC</button><button class="timer-choice" id="multiTimer5">5 SEC</button><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="ghost small" id="multiSkip">CLOSE LOT</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">Only the room host can control the auction timer.</p></section>
+    <section class="panel multi-host-controls"><div class="eyebrow">AUCTION CONTROL DESK</div><h2>Host controls</h2><div class="bidbar"><span class="pill">NO COUNTDOWN · HOST CONTROLLED</span><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="ghost small" id="multiSkip">CLOSE LOT</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">Only the room host can close the current lot. Bidding stays open until the host closes it.</p></section>
    </aside>
   </div>
   <section class="multi-team-board"><div class="multi-board-heading"><div><div class="eyebrow">30 FRANCHISE SEATS · LIVE STATUS</div><h2>THE FRANCHISE WALL</h2><p>All ten franchises, with three independently bidding seats each.</p></div><div class="multi-board-legend"><span><i class="seat-dot live-dot"></i> Active bidder</span><span><i class="seat-dot"></i> Waiting</span></div><div id="multiAiPaddle" class="multi-ai-paddle" hidden><span class="multi-ai-paddle-disc">AI</span><b>AI BIDDER · PADDLE RAISED</b></div></div><div id="multiStandings" class="multi-franchise-grid"></div></section>
@@ -142,8 +142,6 @@ function ensurePanel(){
  refreshArenaVoices();if("speechSynthesis" in window)window.speechSynthesis.addEventListener("voiceschanged",refreshArenaVoices);
  $("multiBidButton").onclick=placeBid;
  $("multiPassButton").onclick=passOnPlayer;
- $("multiTimer10").onclick=()=>changeTimer(10);
- $("multiTimer5").onclick=()=>changeTimer(5);
  $("multiPause").onclick=pauseAuction;
  $("multiResume").onclick=resumeAuction;
  $("multiSkip").onclick=()=>settleLot(true);
@@ -161,8 +159,8 @@ function render(){
  const panel=ensurePanel();panel.classList.remove("hidden");
  const m=myMember(),state=latestState;
  $("multiMySeat").textContent=m?"Your seat: "+teamLabel(m.seatIndex)+" · "+(m.name||"Player"):"You are not listed in this room.";
- $("multiHostNote").textContent=isHost()?"You are the host. Your browser coordinates the auction clock.":"Only the host can control the auction clock.";
- ["multiTimer10","multiTimer5","multiPause","multiResume","multiSkip","multiEnd"].forEach(id=>$(id).disabled=!isHost()||!state);
+ $("multiHostNote").textContent=isHost()?"You control when each lot closes.":"The auctioneer controls when each lot closes.";
+ ["multiPause","multiResume","multiSkip","multiEnd"].forEach(id=>$(id).disabled=!isHost()||!state);
  if(!state){
   $("multiPhase").textContent="LOBBY";
   $("multiPlayerName").textContent="Waiting for host";
@@ -176,8 +174,6 @@ function render(){
  }
  const team=myTeam(state),p=state.currentPlayer;
  $("multiPhase").textContent=String(state.phase||"bidding").toUpperCase();
- $("multiTimer10").classList.toggle("active",state.timerSeconds===10);
- $("multiTimer5").classList.toggle("active",state.timerSeconds===5);
  $("multiLot").textContent="LOT "+Math.min((state.currentIndex||0)+1,state.players.length)+" / "+state.players.length;
  $("multiPlayerName").textContent=p?.name||"Auction completed";
  $("multiPlayerMeta").textContent=p?[p.role,p.country,p.status].filter(Boolean).join(" · ")+" · Base ₹"+money(p.base)+" Cr":"All players have been auctioned.";
@@ -191,9 +187,13 @@ function render(){
  $("multiBidLeader").textContent=leader;
  $("multiNextBid").textContent=p?"NEXT BID · ₹"+money(nextBidAmount)+" Cr":"NEXT BID · —";
  $("multiBidButton").textContent=(state.highBidderUid?"RAISE TO ₹":"OPEN AT ₹")+money(nextBidAmount)+" Cr";
- const allowed=state.phase==="bidding"&&p&&serverNowMs()<deadlineMs(state)&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,nextBidAmount);
+ const allowed=state.phase==="bidding"&&p&&!!m&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,nextBidAmount);
  $("multiBidButton").disabled=!allowed||busy;
- $("multiPassButton").disabled=state.phase!=="bidding"||!p;
+ if(!allowed&&!busy&&p&&state.phase==="bidding"){
+  const reason=!m?"Join a franchise seat to bid.":state.highBidderUid===currentUser.uid?"You hold the highest bid. Wait for another team to raise.":(state.passedUids||[]).includes(currentUser.uid)?"You passed on this player.":!team?"Your franchise seat is not available.":team.squad.length>=team.maxSlots?"Your squad is full.":p.country!=="India"&&team.overseas>=team.maxOverseas?"Your overseas-player limit is full.":team.purse<nextBidAmount?"Insufficient purse for the next bid.":"";
+  if(reason)$("multiFeedback").textContent=reason;
+ }
+ $("multiPassButton").disabled=state.phase!=="bidding"||!p||!m;
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
  $("multiPurse").textContent="₹"+money(team?.purse)+" Cr";
  $("multiSlots").textContent=(team?.squad?.length||0)+" / "+(team?.maxSlots||25);
@@ -211,15 +211,8 @@ function updateClock(){
  if(!latestState)return;
  if(latestState.phase==="paused"){$("multiCountdown").textContent="PAUSED";return}
  if(latestState.phase==="completed"){$("multiCountdown").textContent="00:00";return}
- const left=Math.max(0,deadlineMs(latestState)-serverNowMs());
- const seconds=Math.ceil(left/1000);
- $("multiCountdown").textContent="00:"+String(seconds).padStart(2,"0");
- if(seconds<=3&&seconds>=1&&seconds!==lastCountdownMark){
-  lastCountdownMark=seconds;
-  speakArena(seconds===3?"Going once!":seconds===2?"Going twice!":"Going thrice! Final call!");
- }
- if(seconds>3)lastCountdownMark=0;
- if(left<=0&&isHost()&&!busy)settleLot(false);
+ $("multiCountdown").textContent="OPEN";
+ lastCountdownMark=0;
 }
 async function mutateState(mutator){
  const ref=doc(db,"rooms",roomId);
@@ -243,7 +236,7 @@ async function placeBid(){
    if(!m)throw new Error("You are no longer a member of this room.");
    if(room.status!=="auction"||!state||state.phase!=="bidding")throw new Error("Bidding is not open.");
    if((state.passedUids||[]).includes(currentUser.uid))throw new Error("You have passed on this player.");
-   if(serverNowMs()>=deadlineMs(state))throw new Error("The timer has expired. Wait for the next player.");
+   
    const team=state.teams[m.seatIndex],p=state.currentPlayer,amount=state.highBidderUid?increment(Number(state.currentPrice||0)):Number(state.currentPrice||p?.base||0);
    if(!canAfford(team,p,amount))throw new Error("Your franchise cannot afford this bid or has no eligible squad slot.");
    const next={...state,currentPrice:amount,highBidderUid:currentUser.uid,highBidderTeam:team.id,timerStartedAt:serverTimestamp(),durationMs:Number(state.timerSeconds||10)*1000,serverNow:serverTimestamp(),log:[...(state.log||[]).slice(-35),team.id+" bids ₹"+money(amount)+" Cr for "+p.name+"."],updatedAt:Date.now()};
@@ -272,7 +265,6 @@ async function passOnPlayer(){
 }
 async function settleLot(force){
  if(!isHost()||busy||!latestState||latestState.phase!=="bidding")return;
- if(!force&&serverNowMs()<deadlineMs(latestState))return;
  busy=true;
  try{
   const ref=doc(db,"rooms",roomId);
@@ -280,8 +272,7 @@ async function settleLot(force){
    const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
    const room=snap.data(),s=room.auctionState;
    if(room.hostUid!==currentUser.uid||!s||s.phase!=="bidding")return;
-   if(!force&&serverNowMs()<deadlineMs(s))return;
-   const p=s.currentPlayer,teams=s.teams.map(t=>({...t,squad:[...(t.squad||[])]}));
+    const p=s.currentPlayer,teams=s.teams.map(t=>({...t,squad:[...(t.squad||[])]}));
    let line;
    if(s.highBidderUid&&p){
     const member=room.members?.[s.highBidderUid],team=member?teams[member.seatIndex]:null;
