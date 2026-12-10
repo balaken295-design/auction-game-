@@ -385,14 +385,14 @@ const PLAYERS=[
  ['Connor Esterhuizen','South Africa','WICKETKEEPER','WK1',75,'Capped'],['Kusal Mendis','Sri Lanka','WICKETKEEPER','WK1',100,'Capped'],['Rahul Tripathi','India','WICKETKEEPER','WK1',75,'Capped'],['Shai Hope','West Indies','WICKETKEEPER','WK1',200,'Capped'],
  ['Akash Deep','India','BOWLER','FA1',100,'Capped'],['Anrich Nortje','South Africa','BOWLER','FA1',200,'Capped'],['Avesh Khan','India','BOWLER','FA1',200,'Capped'],['Deepak Chahar','India','BOWLER','FA1',200,'Capped'],['Jaydev Unadkat','India','BOWLER','FA1',100,'Capped'],['Matheesha Pathirana','Sri Lanka','BOWLER','FA1',200,'Capped'],['Trent Boult','New Zealand','BOWLER','FA1',200,'Capped'],['Tushar Deshpande','India','BOWLER','FA1',100,'Capped'],
  ['Allah Mohammad Ghazanfar','Afghanistan','BOWLER','SP1',150,'Capped'],['Arab Gul','Afghanistan','BOWLER','SP1',75,'Capped'],['Maheesh Theekshana','Sri Lanka','BOWLER','SP1',100,'Capped'],['Mujeeb Ur Rahman','Afghanistan','BOWLER','SP1',200,'Capped']
-].map((p,i)=>{const s=OFFICIAL_PLAYER_STATS[p[0]]||[0,0,0,0];return{id:i+1,name:p[0],country:p[1],role:p[2],set:p[3],base:p[4]/100,status:p[5],testCaps:s[0],odiCaps:s[1],t20Caps:s[2],iplMatches:s[3],lastIplTeam:LAST_IPL_TEAM[p[0]]||'—',image:''}});
+].map((p,i)=>{const s=OFFICIAL_PLAYER_STATS[p[0]]||[0,0,0,0];return{id:i+1,name:p[0],country:p[1],role:p[2],set:p[3],base:p[4]/100,status:p[5],testCaps:s[0],odiCaps:s[1],t20Caps:s[2],iplMatches:s[3],lastIplTeam:LAST_IPL_TEAM[p[0]]||'—',image:p[0]==='Daryl Mitchell'?'https://static.cricbuzz.com/a/img/v1/i1/c845511/daryl-mitchell.jpg?d=low&p=gthumb':''}});
 const DHONI={id:9001,name:'MS Dhoni',country:'India',role:'WICKETKEEPER',set:'LEGEND',base:2,status:'Retired legend',testCaps:90,odiCaps:350,t20Caps:98,iplMatches:278,lastIplTeam:'CSK',image:''};
 window.AUCTION_DATA={PLAYERS,DHONI,TEAMS};
 
 // Shared player-photo resolver: Wikipedia portrait first, Wikimedia Commons fallback.
 const auctionPhotoCache=new Map();
 const PLAYER_WIKIPEDIA_TITLES={
- 'Daryl Mitchell':'Daryl_Mitchell_(cricketer)',
+ 'Daryl Mitchell':'Daryl_Mitchell_(New_Zealand_cricketer)',
  'Jake Fraser-McGurk':'Jake_Fraser-McGurk',
  'Ben Stokes':'Ben_Stokes',
  'Rachin Ravindra':'Rachin_Ravindra',
