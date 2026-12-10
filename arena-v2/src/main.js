@@ -60,7 +60,7 @@ function renderHome() {
     const button = document.querySelector("#joinFranchise"); button.disabled = true;
     try {
       const result = await joinFranchiseRoom({ roomId: document.querySelector("#joinCode").value, displayName: document.querySelector("#joinName").value, seat: selectedSeat });
-      openRoom(result.roomId, result.user.uid);
+      openRoom(result.roomId, result.user);
     } catch (error) { showNotice(error.message || "Could not join room."); }
     finally { button.disabled = false; }
   });
@@ -68,7 +68,7 @@ function renderHome() {
     const button = document.querySelector("#joinAuctioneer"); button.disabled = true;
     try {
       const result = await joinAuctioneerRoom({ roomId: document.querySelector("#joinCode").value, displayName: document.querySelector("#joinName").value });
-      openRoom(result.roomId, result.user.uid);
+      openRoom(result.roomId, result.user);
     } catch (error) { showNotice(error.message || "Could not join as auctioneer."); }
     finally { button.disabled = false; }
   });
