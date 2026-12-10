@@ -2,12 +2,18 @@ import { FRANCHISES, ALL_SEATS } from "./config/franchises.js";
 import { searchPlayers, getPlayerPoolStatus } from "./data/player-store.js";
 import { createPrivateRoom, joinFranchiseRoom, joinAuctioneerRoom, watchRoom } from "./services/room-service.js";
 import { roomMarkup } from "./features/room-view.js";
+import { AUCTION_DATA } from "./data/auction-data.js";
+import { auth } from "./services/firebase.js";
+import { startMultiplayerAuction, mountMultiplayerAuction, unmountMultiplayerAuction } from "../../multiplayer-auction.js";
+window.AUCTION_DATA = AUCTION_DATA;
 
 const app = document.querySelector("#app");
 let currentView = "home";
 let selectedSeat = ALL_SEATS[0]?.id ?? "";
 let auctioneerMode = "computer";
 let roomCode = "";\nlet stopWatchingRoom = null;\nlet activeUid = null;
+let activeUser = null;
+let auctionMounted = false;
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
 const teamTiles = () => FRANCHISES.map(team => `<div class="team-tile"><b>${team.code}</b><small>${escapeHtml(team.name)}</small></div>`).join("");
 function renderHome() {
@@ -42,7 +48,7 @@ function renderHome() {
     const button = document.querySelector("#createRoom"); button.disabled = true;
     try {
       const result = await createPrivateRoom({ displayName: document.querySelector("#createName").value, format: document.querySelector("#format").value, auctioneerPreference: auctioneerMode, seat: document.querySelector("#createSeat").value });
-      openRoom(result.roomId, result.user.uid);
+      openRoom(result.roomId, result.user);
     } catch (error) { showNotice(error.message || "Could not create room."); }
     finally { button.disabled = false; }
   });
@@ -68,19 +74,39 @@ function showNotice(message) {
   if (!node) { node = document.createElement("div"); node.id = "actionNotice"; node.className = "notice"; app.append(node); }
   node.textContent = message;
 }
-function openRoom(code, uid) {
+function openRoom(code, user) {
   roomCode = code;
-  activeUid = uid;
+  activeUser = user;
+  activeUid = user.uid;
+  auctionMounted = false;
   currentView = "room";
   document.querySelectorAll("[data-view]").forEach(button => button.classList.remove("active"));
   stopWatchingRoom?.();
   app.innerHTML = '<div class="empty-state">Connecting to private room…</div>';
   stopWatchingRoom = watchRoom(roomCode, room => {
+    if (room.status === "auction") {
+      if (!auctionMounted) {
+        app.innerHTML = roomMarkup(room, activeUid);
+        document.querySelector("#backHome")?.addEventListener("click", leaveActiveRoom);
+        mountMultiplayerAuction(roomCode, activeUser || auth.currentUser);
+        auctionMounted = true;
+      }
+      return;
+    }
     app.innerHTML = roomMarkup(room, activeUid);
-    document.querySelector("#backHome")?.addEventListener("click", () => {
-      stopWatchingRoom?.(); stopWatchingRoom = null; currentView = "home"; render();
+    document.querySelector("#backHome")?.addEventListener("click", leaveActiveRoom);
+    const start = document.querySelector("#startAuction");
+    if (start) start.addEventListener("click", async () => {
+      start.disabled = true;
+      try { await startMultiplayerAuction(roomCode, activeUser || auth.currentUser, room.format || "mega"); }
+      catch (error) { showNotice(error.message || "Could not start auction."); start.disabled = false; }
     });
   }, error => { app.innerHTML = '<div class="notice">' + escapeHtml(error.message) + '</div>'; });
+}
+function leaveActiveRoom() {
+  stopWatchingRoom?.(); stopWatchingRoom = null;
+  unmountMultiplayerAuction(); auctionMounted = false; activeUser = null; activeUid = null;
+  currentView = "home"; render();
 }
 function renderPlayers() {
   const status = getPlayerPoolStatus();
