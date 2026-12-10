@@ -72,7 +72,8 @@ function applyPlayerPhoto(name,url){
  const img=new Image();img.onload=()=>{if(latestState?.currentPlayer?.name===name){img.alt=name;avatar.replaceChildren(img)}};
  img.src=url;
 }
-const FRANCHISES=(window.AUCTION_DATA?.TEAMS||[]);
+const FRANCHISE_ORDER=["CSK","DC","GT","KKR","LSG","MI","PBKS","RCB","RR","SRH"];
+const FRANCHISES=(window.AUCTION_DATA?.TEAMS||[]).slice().sort((a,b)=>FRANCHISE_ORDER.indexOf(a.id)-FRANCHISE_ORDER.indexOf(b.id));
 const teamForSeat=i=>({franchise:FRANCHISES[Math.floor(i/3)]?.id||"TEAM",slot:i%3+1});
 const money=n=>Number(n||0).toFixed(2);
 const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -156,7 +157,8 @@ function myMember(){return latestRoom?.members?.[currentUser?.uid]||null}
 function myTeam(state){const m=myMember();return m?state.teams?.[m.seatIndex]:null}
 function canAfford(team,p,price){
  if(!team||!p)return false;
- return team.purse>=price&&team.squad.length<team.maxSlots&&(p.country==="India"||team.overseas<team.maxOverseas);
+ const isIndian=["IND","IN","INDIA"].includes(String(p.country||"").trim().toUpperCase());
+ return Number(team.purse||0)>=Number(price||0)&&(team.squad||[]).length<Number(team.maxSlots||25)&&(isIndian||Number(team.overseas||0)<Number(team.maxOverseas||8));
 }
 function render(){
  const panel=ensurePanel();panel.classList.remove("hidden");
