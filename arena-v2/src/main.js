@@ -19,6 +19,7 @@ function renderHome() {
     <section class="cards">
       <article class="panel"><div class="panel-top"><span class="panel-icon">＋</span><span class="tag">HOST A ROOM</span></div><h2>Create private auction</h2><p class="muted">Set the auction format, choose the auctioneer and invite franchise members with a room code.</p>
         <div class="field"><label for="createName">Your display name</label><input id="createName" maxlength="20" placeholder="Enter your name"></div>
+        <div class="field"><label for="createSeat">Your host franchise seat</label><select id="createSeat">${ALL_SEATS.map(s => `<option value="${s.id}">${s.franchise} ${s.id.split("-")[1]} · ${s.role}</option>`).join("")}</select></div>
         <div class="form-row"><div class="field"><label for="format">Auction format</label><select id="format"><option value="mega">Mega auction</option><option value="mini">Mini auction</option></select></div><div class="field"><label for="auctioneer">Auctioneer</label><select id="auctioneer"><option value="computer">Computer auctioneer</option><option value="manual">Manual auctioneer</option></select></div></div>
         <button class="btn full" id="createRoom">CREATE PRIVATE ROOM</button><p class="hint">Room creation will connect to the existing Firebase service in the next integration stage.</p>
       </article>
@@ -33,7 +34,7 @@ function renderHome() {
     <section class="section-head"><div><div class="eyebrow">Ten franchises · thirty seats</div><h2>Choose your side</h2></div><span class="tag">3 SEATS PER TEAM</span></section>
     <div class="team-grid">${teamTiles()}</div>
     <div class="notice">This is the new interface foundation. Live room creation, synchronized bidding, human microphone streaming and the audited full player/portrait database must be integrated and tested before this version replaces the current live app.</div>`;
-  document.querySelector("#auctioneer").value = auctioneerMode;
+  document.querySelector("#auctioneer").value = auctioneerMode;\n  document.querySelector("#createSeat").value = selectedSeat;\n  document.querySelector("#createSeat").addEventListener("change", e => selectedSeat = e.target.value);
   document.querySelector("#seat").value = selectedSeat;
   document.querySelector("#auctioneer").addEventListener("change", e => auctioneerMode = e.target.value);
   document.querySelector("#seat").addEventListener("change", e => selectedSeat = e.target.value);
