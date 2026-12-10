@@ -36,7 +36,7 @@ function toggleArenaVoice(){
  if(voiceEnabled){refreshArenaVoices();speakArena('Welcome to the arena. I am your auctioneer. Let the bidding begin!');}
 }
 function processAuctionVoice(state){
- if(!state)return;
+ if(!state||latestRoom?.auctioneerUid)return;
  const logs=state.log||[];
  const previousIndex=lastVoiceLog?logs.lastIndexOf(lastVoiceLog):-1;
  const freshLines=previousIndex>=0?logs.slice(previousIndex+1):logs.slice(-1);
@@ -224,7 +224,7 @@ async function mutateState(mutator){
  await runTransaction(db,async tx=>{
   const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
   const room=snap.data(),state=room.auctionState;
-  if(room.hostUid!==currentUser.uid)throw new Error("Only the room host can do this.");
+  if(!(room.auctioneerUid===currentUser.uid||(!room.auctioneerUid&&room.hostUid===currentUser.uid)))throw new Error("Only the assigned auctioneer can control the auction.");
   if(!state)throw new Error("Auction has not started.");
   const next=mutator(structuredClone(state),room);
   tx.update(ref,{auctionState:{...next,updatedAt:Date.now()}});
