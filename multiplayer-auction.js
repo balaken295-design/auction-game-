@@ -159,7 +159,7 @@ function render(){
  const panel=ensurePanel();panel.classList.remove("hidden");
  const m=myMember(),state=latestState;
  $("multiMySeat").textContent=m?"Your seat: "+teamLabel(m.seatIndex)+" · "+(m.name||"Player"):"You are not listed in this room.";
- $("multiHostNote").textContent=isHost()?"You are the host. Your browser coordinates the auction clock.":"The host decides when bidding closes.";
+ $("multiHostNote").textContent=isHost()?"You control when each lot closes.":"The auctioneer controls when each lot closes.";
  ["multiPause","multiResume","multiSkip","multiEnd"].forEach(id=>$(id).disabled=!isHost()||!state);
  if(!state){
   $("multiPhase").textContent="LOBBY";
@@ -189,7 +189,11 @@ function render(){
  $("multiBidButton").textContent=(state.highBidderUid?"RAISE TO ₹":"OPEN AT ₹")+money(nextBidAmount)+" Cr";
  const allowed=state.phase==="bidding"&&p&&!!m&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,nextBidAmount);
  $("multiBidButton").disabled=!allowed||busy;
- $("multiPassButton").disabled=state.phase!=="bidding"||!p;
+ if(!allowed&&!busy&&p&&state.phase==="bidding"){
+  const reason=!m?"Join a franchise seat to bid.":state.highBidderUid===currentUser.uid?"You hold the highest bid. Wait for another team to raise.":(state.passedUids||[]).includes(currentUser.uid)?"You passed on this player.":!team?"Your franchise seat is not available.":team.squad.length>=team.maxSlots?"Your squad is full.":p.country!=="India"&&team.overseas>=team.maxOverseas?"Your overseas-player limit is full.":team.purse<nextBidAmount?"Insufficient purse for the next bid.":"";
+  if(reason)$("multiFeedback").textContent=reason;
+ }
+ $("multiPassButton").disabled=state.phase!=="bidding"||!p||!m;
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
  $("multiPurse").textContent="₹"+money(team?.purse)+" Cr";
  $("multiSlots").textContent=(team?.squad?.length||0)+" / "+(team?.maxSlots||25);
@@ -207,15 +211,8 @@ function updateClock(){
  if(!latestState)return;
  if(latestState.phase==="paused"){$("multiCountdown").textContent="PAUSED";return}
  if(latestState.phase==="completed"){$("multiCountdown").textContent="00:00";return}
- const left=Math.max(0,deadlineMs(latestState)-serverNowMs());
- const seconds=Math.ceil(left/1000);
- $("multiCountdown").textContent="00:"+String(seconds).padStart(2,"0");
- if(seconds<=3&&seconds>=1&&seconds!==lastCountdownMark){
-  lastCountdownMark=seconds;
-  speakArena(seconds===3?"Going once!":seconds===2?"Going twice!":"Going thrice! Final call!");
- }
- if(seconds>3)lastCountdownMark=0;
- if(left<=0&&isHost()&&!busy)settleLot(false);
+ $("multiCountdown").textContent="OPEN";
+ lastCountdownMark=0;
 }
 async function mutateState(mutator){
  const ref=doc(db,"rooms",roomId);
@@ -239,7 +236,7 @@ async function placeBid(){
    if(!m)throw new Error("You are no longer a member of this room.");
    if(room.status!=="auction"||!state||state.phase!=="bidding")throw new Error("Bidding is not open.");
    if((state.passedUids||[]).includes(currentUser.uid))throw new Error("You have passed on this player.");
-   if(serverNowMs()>=deadlineMs(state))throw new Error("The timer has expired. Wait for the next player.");
+   
    const team=state.teams[m.seatIndex],p=state.currentPlayer,amount=state.highBidderUid?increment(Number(state.currentPrice||0)):Number(state.currentPrice||p?.base||0);
    if(!canAfford(team,p,amount))throw new Error("Your franchise cannot afford this bid or has no eligible squad slot.");
    const next={...state,currentPrice:amount,highBidderUid:currentUser.uid,highBidderTeam:team.id,timerStartedAt:serverTimestamp(),durationMs:Number(state.timerSeconds||10)*1000,serverNow:serverTimestamp(),log:[...(state.log||[]).slice(-35),team.id+" bids ₹"+money(amount)+" Cr for "+p.name+"."],updatedAt:Date.now()};
@@ -268,7 +265,6 @@ async function passOnPlayer(){
 }
 async function settleLot(force){
  if(!isHost()||busy||!latestState||latestState.phase!=="bidding")return;
- if(!force&&serverNowMs()<deadlineMs(latestState))return;
  busy=true;
  try{
   const ref=doc(db,"rooms",roomId);
@@ -276,8 +272,7 @@ async function settleLot(force){
    const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
    const room=snap.data(),s=room.auctionState;
    if(room.hostUid!==currentUser.uid||!s||s.phase!=="bidding")return;
-   if(!force&&serverNowMs()<deadlineMs(s))return;
-   const p=s.currentPlayer,teams=s.teams.map(t=>({...t,squad:[...(t.squad||[])]}));
+    const p=s.currentPlayer,teams=s.teams.map(t=>({...t,squad:[...(t.squad||[])]}));
    let line;
    if(s.highBidderUid&&p){
     const member=room.members?.[s.highBidderUid],team=member?teams[member.seatIndex]:null;
