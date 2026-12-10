@@ -7,7 +7,7 @@ let db=null;
 function ensureDb(){if(!db)db=getFirestore(getApp());return db;}
 const $=id=>document.getElementById(id);
 let stop=null, clock=null, roomId=null, currentUser=null, latestRoom=null, latestState=null, busy=false, serverOffsetMs=0;
-let voiceEnabled=false,lastVoicePlayer='',lastVoiceLog='',lastCountdownMark=0,photoPlayerName='',selectedArenaVoiceURI='';
+let voiceEnabled=false,lastVoicePlayer='',lastVoiceLog='',lastCountdownMark=0,photoPlayerName='',selectedArenaVoiceURI='',autoCloseKey='',autoCloseBusy=false;
 const playerPhotoCache=new Map();
 function refreshArenaVoices(){
  const select=$('multiVoiceSelect');if(!select||!('speechSynthesis' in window))return;
@@ -130,7 +130,7 @@ function ensurePanel(){
    </section>
    <aside class="multi-control-column">
     <section class="panel multi-my-franchise"><div class="eyebrow">YOUR FRANCHISE SEAT</div><h2 id="multiTeamName">—</h2><div class="mini-stat"><div class="stat"><small>Remaining purse</small><b id="multiPurse">₹0 Cr</b></div><div class="stat"><small>Squad</small><b id="multiSlots">0 / 25</b></div></div></section>
-    <section class="panel multi-host-controls"><div class="eyebrow">AUCTIONEER CONTROL DESK</div><h2 id="multiAuctioneerTitle">Auctioneer controls</h2><div class="bidbar"><span class="pill">MANUAL · NO COUNTDOWN</span><button class="ghost small" id="multiSold">SOLD</button><button class="danger small" id="multiUnsold">UNSOLD</button><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">The auctioneer decides when each lot closes.</p></section>
+    <section class="panel multi-host-controls"><div class="eyebrow">AUCTIONEER CONTROL DESK</div><h2 id="multiAuctioneerTitle">Auctioneer controls</h2><div class="bidbar"><span class="pill" id="multiAuctionMode">COMPUTER AUCTIONEER · AUTO CLOSE</span><button class="ghost small" id="multiSold">SOLD</button><button class="danger small" id="multiUnsold">UNSOLD</button><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">The auctioneer decides when each lot closes.</p></section>
    </aside>
   </div>
   <section class="multi-team-board"><div class="multi-board-heading"><div><div class="eyebrow">30 FRANCHISE SEATS · LIVE STATUS</div><h2>THE FRANCHISE WALL</h2><p>All ten franchises, with three independently bidding seats each.</p></div><div class="multi-board-legend"><span><i class="seat-dot live-dot"></i> Active bidder</span><span><i class="seat-dot"></i> Waiting</span></div><div id="multiAiPaddle" class="multi-ai-paddle" hidden><span class="multi-ai-paddle-disc">AI</span><b>AI BIDDER · PADDLE RAISED</b></div></div><div id="multiStandings" class="multi-franchise-grid"></div></section>
@@ -166,7 +166,8 @@ function render(){
  $("multiMySeat").textContent=m?"Your seat: "+teamLabel(m.seatIndex)+" · "+(m.name||"Player"):"You are not listed in this room.";
  const controller=canControlAuction();
  $("multiHostNote").textContent=isAuctioneer()?"You are the human auctioneer. Use SOLD or UNSOLD to close each lot.":latestRoom?.auctioneerUid?"Human auctioneer: "+(latestRoom.auctioneerName||"joined")+".":"Automatic voice auctioneer is active; the room host controls SOLD/UNSOLD.";
- $("multiAuctioneerTitle").textContent=isAuctioneer()?"Human auctioneer desk":latestRoom?.auctioneerUid?"Auctioneer desk · read only":"Automatic auctioneer · host controls";
+ $("multiAuctioneerTitle").textContent=isAuctioneer()?"Human auctioneer desk":latestRoom?.auctioneerUid?"Auctioneer desk · read only":"Computer auctioneer · automatic";
+ $("multiAuctionMode").textContent=latestRoom?.auctioneerUid?"HUMAN AUCTIONEER · MANUAL CLOSE":"COMPUTER AUCTIONEER · AUTO CLOSE";
  ["multiSold","multiUnsold"].forEach(id=>{const el=$(id);if(el)el.disabled=!controller||!state||state.phase!=="bidding"});
  $("multiPause").disabled=!controller||!state||state.phase!=="bidding";
  $("multiResume").disabled=!controller||!state||state.phase!=="paused";
@@ -222,8 +223,23 @@ function updateClock(){
  if(!latestState)return;
  if(latestState.phase==="paused"){$("multiCountdown").textContent="PAUSED";return}
  if(latestState.phase==="completed"){$("multiCountdown").textContent="00:00";return}
- $("multiCountdown").textContent="OPEN";
- lastCountdownMark=0;
+ const computerMode=!latestRoom?.auctioneerUid&&latestState.auctioneerMode==="computer";
+ if(!computerMode){$("multiCountdown").textContent="OPEN";lastCountdownMark=0;autoCloseKey="";return}
+ const started=latestState.timerStartedAt?.toMillis?latestState.timerStartedAt.toMillis():Number(latestState.timerStartedAt||0);
+ const key=[latestState.currentIndex,latestState.highBidderUid||"none",latestState.currentPrice,started].join(":");
+ if(key!==autoCloseKey){autoCloseKey=key;lastCountdownMark=0;autoCloseBusy=false;}
+ const remaining=Math.max(0,Math.ceil((deadlineMs(latestState)-serverNowMs())/1000));
+ $("multiCountdown").textContent="00:"+String(remaining).padStart(2,"0");
+ if(remaining<=3&&remaining>0&&remaining!==lastCountdownMark){
+  lastCountdownMark=remaining;
+  if(remaining===3)speakArena("Going once!");
+  else if(remaining===2)speakArena("Going twice!");
+  else if(remaining===1)speakArena("Going thrice!");
+ }
+ if(remaining===0&&!autoCloseBusy){
+  autoCloseBusy=true;
+  settleLot(latestState.highBidderUid?"sold":"unsold",true).catch(()=>{}).finally(()=>{autoCloseBusy=false;});
+ }
 }
 async function mutateState(mutator){
  const ref=doc(db,"rooms",roomId);
@@ -274,15 +290,21 @@ async function passOnPlayer(){
  }catch(e){$("multiFeedback").textContent=e.message}
  finally{busy=false;render()}
 }
-async function settleLot(result){
- if(!canControlAuction()||busy||!latestState||latestState.phase!=="bidding")return;
+async function settleLot(result,automatic=false){
+ const computerAuto=automatic&&!latestRoom?.auctioneerUid&&latestState?.auctioneerMode==="computer"&&!!myMember();
+ if((!canControlAuction()&&!computerAuto)||busy||!latestState||latestState.phase!=="bidding")return;
+ const expectedIndex=latestState.currentIndex,expectedStarted=latestState.timerStartedAt?.toMillis?latestState.timerStartedAt.toMillis():Number(latestState.timerStartedAt||0);
  busy=true;
  try{
   const ref=doc(db,"rooms",roomId);
   await runTransaction(db,async tx=>{
    const snap=await tx.get(ref);if(!snap.exists())throw new Error("Room no longer exists.");
    const room=snap.data(),s=room.auctionState;
-   if(!(room.auctioneerUid===currentUser.uid||(!room.auctioneerUid&&room.hostUid===currentUser.uid))||!s||s.phase!=="bidding")return;
+   const authorizedManual=room.auctioneerUid===currentUser.uid||(!room.auctioneerUid&&room.hostUid===currentUser.uid);
+   const authorizedComputer=automatic&&!room.auctioneerUid&&s?.auctioneerMode==="computer"&&!!room.members?.[currentUser.uid];
+   if(!(authorizedManual||authorizedComputer)||!s||s.phase!=="bidding")return;
+   const liveStarted=s.timerStartedAt?.toMillis?s.timerStartedAt.toMillis():Number(s.timerStartedAt||0);
+   if(automatic&&(s.currentIndex!==expectedIndex||liveStarted!==expectedStarted))throw new Error("This lot has already moved on.");
     const p=s.currentPlayer,teams=s.teams.map(t=>({...t,squad:[...(t.squad||[])]}));
    let line;
    if(result==="sold"&&s.highBidderUid&&p){
