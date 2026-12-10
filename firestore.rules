@@ -17,13 +17,18 @@ service cloud.firestore {
           && request.resource.data.members[request.auth.uid] != null
           && request.resource.data.members[request.auth.uid].uid == request.auth.uid
           && request.resource.data.members.size() <= 30)
+        || (resource.data.status == 'waiting'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auctioneerUid','auctioneerName','auctioneerJoinedAt'])
+          && !(request.auth.uid in resource.data.members.keys())
+          && request.resource.data.auctioneerUid == request.auth.uid
+          && request.resource.data.auctioneerName is string)
         || (resource.data.hostUid == request.auth.uid
           && resource.data.status == 'waiting'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','startedAt','auctionState'])
           && request.resource.data.status == 'auction'
           && request.resource.data.auctionState.phase == 'bidding')
         || (resource.data.status == 'auction'
-          && resource.data.members.keys().hasAny([request.auth.uid])
+          && (resource.data.members.keys().hasAny([request.auth.uid]) || resource.data.auctioneerUid == request.auth.uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auctionState'])
           && request.resource.data.auctionState.phase in ['bidding','paused','completed'])
       );
