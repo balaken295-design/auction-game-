@@ -38,9 +38,30 @@ function renderHome() {
   document.querySelector("#seat").value = selectedSeat;
   document.querySelector("#auctioneer").addEventListener("change", e => auctioneerMode = e.target.value);
   document.querySelector("#seat").addEventListener("change", e => selectedSeat = e.target.value);
-  document.querySelector("#createRoom").addEventListener("click", () => showNotice("Room creation is not connected yet. This new build is being integrated with Firebase; your existing live version remains unchanged."));
-  document.querySelector("#joinFranchise").addEventListener("click", () => showNotice("Franchise joining is not connected yet. Your selected seat is " + selectedSeat + "."));
-  document.querySelector("#joinAuctioneer").addEventListener("click", () => showNotice("Manual auctioneer joining is not connected yet. It will use a separate role, not a franchise seat."));
+  document.querySelector("#createRoom").addEventListener("click", async () => {
+    const button = document.querySelector("#createRoom"); button.disabled = true;
+    try {
+      const result = await createPrivateRoom({ displayName: document.querySelector("#createName").value, format: document.querySelector("#format").value, auctioneerPreference: auctioneerMode, seat: document.querySelector("#createSeat").value });
+      openRoom(result.roomId, result.user.uid);
+    } catch (error) { showNotice(error.message || "Could not create room."); }
+    finally { button.disabled = false; }
+  });
+  document.querySelector("#joinFranchise").addEventListener("click", async () => {
+    const button = document.querySelector("#joinFranchise"); button.disabled = true;
+    try {
+      const result = await joinFranchiseRoom({ roomId: document.querySelector("#joinCode").value, displayName: document.querySelector("#joinName").value, seat: selectedSeat });
+      openRoom(result.roomId, result.user.uid);
+    } catch (error) { showNotice(error.message || "Could not join room."); }
+    finally { button.disabled = false; }
+  });
+  document.querySelector("#joinAuctioneer").addEventListener("click", async () => {
+    const button = document.querySelector("#joinAuctioneer"); button.disabled = true;
+    try {
+      const result = await joinAuctioneerRoom({ roomId: document.querySelector("#joinCode").value, displayName: document.querySelector("#joinName").value });
+      openRoom(result.roomId, result.user.uid);
+    } catch (error) { showNotice(error.message || "Could not join as auctioneer."); }
+    finally { button.disabled = false; }
+  });
 }
 function showNotice(message) {
   let node = document.querySelector("#actionNotice");
