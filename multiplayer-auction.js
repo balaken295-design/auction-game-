@@ -165,7 +165,10 @@ function render(){
  const controller=canControlAuction();
  $("multiHostNote").textContent=isAuctioneer()?"You are the human auctioneer. Use SOLD or UNSOLD to close each lot.":latestRoom?.auctioneerUid?"Human auctioneer: "+(latestRoom.auctioneerName||"joined")+".":"Automatic voice auctioneer is active; the room host controls SOLD/UNSOLD.";
  $("multiAuctioneerTitle").textContent=isAuctioneer()?"Human auctioneer desk":latestRoom?.auctioneerUid?"Auctioneer desk · read only":"Automatic auctioneer · host controls";
- ["multiSold","multiUnsold","multiPause","multiResume","multiEnd"].forEach(id=>{const el=$(id);if(el)el.disabled=!controller||!state||state.phase!=="bidding"});
+ ["multiSold","multiUnsold"].forEach(id=>{const el=$(id);if(el)el.disabled=!controller||!state||state.phase!=="bidding"});
+ $("multiPause").disabled=!controller||!state||state.phase!=="bidding";
+ $("multiResume").disabled=!controller||!state||state.phase!=="paused";
+ $("multiEnd").disabled=!controller||!state||state.phase==="completed";
  if(!state){
   $("multiPhase").textContent="LOBBY";
   $("multiPlayerName").textContent="Waiting for host";
