@@ -319,7 +319,7 @@ button,select,input{touch-action:manipulation}
   <div class="field"><label>Auction format</label><select id="auctionModeOnline"><option value="mega">Mega Auction · ₹130 Cr per team</option><option value="mini">Mini Auction 2027 · Remaining purse</option></select></div>
   <div class="grid">
    <section class="panel"><h2>Create private room</h2><p class="muted">Generate a six-character room ID and share it with friends.</p><div class="field"><label for="privateAuctioneerMode">Auctioneer mode</label><select id="privateAuctioneerMode"><option value="computer">Computer Auctioneer · automatic bidding calls and settlement</option><option value="manual">Manual Auctioneer · separate person controls SOLD / UNSOLD</option></select></div><p class="muted">If Manual is selected and no human auctioneer joins, the computer auctioneer takes over automatically.</p><button id="createPrivate">CREATE ROOM</button></section>
-   <section class="panel"><h2>Join private room</h2><div class="field"><label>Room ID</label><input id="joinRoomCode" maxlength="6" placeholder="e.g. A7K2PQ"></div><button id="joinPrivate">JOIN ROOM</button></section>
+   <section class="panel"><h2>Join private room</h2><div class="field"><label>Room ID</label><input id="joinRoomCode" maxlength="6" placeholder="e.g. A7K2PQ"></div><button id="joinPrivate">JOIN ROOM</button> <button id="joinAsAuctioneer" class="ghost">JOIN AS AUCTIONEER</button><p class="muted">The auctioneer must use a separate account/device and the same room ID.</p></section>
   </div>
   <p style="margin-top:14px"><button id="findPublic">FIND PUBLIC ROOM</button> <button id="backToAI" class="ghost">BACK TO AI MODE</button></p>
  </div>
