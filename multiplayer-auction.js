@@ -196,12 +196,13 @@ function render(){
  const leader=state.highBidderTeam?state.highBidderTeam+" is leading":"No bids yet";
  $("multiBidLeader").textContent=leader;
  $("multiNextBid").textContent=p?"NEXT BID · ₹"+money(nextBidAmount)+" Cr":"NEXT BID · —";
- $("multiBidButton").textContent=(state.highBidderUid?"RAISE TO ₹":"OPEN AT ₹")+money(nextBidAmount)+" Cr";
+ $("multiBidButton").textContent=(state.highBidderUid?"RAISE BID · ₹":"PLACE BID · ₹")+money(nextBidAmount)+" Cr";
+  $("multiBidButton").setAttribute("aria-label",(state.highBidderUid?"Raise bid to ":"Place bid at ")+money(nextBidAmount)+" crore");
  const allowed=state.phase==="bidding"&&p&&!!m&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,nextBidAmount);
  $("multiBidButton").disabled=!allowed||busy;
  if(!allowed&&!busy&&p&&state.phase==="bidding"){
   const reason=!m?"Join a franchise seat to bid.":state.highBidderUid===currentUser.uid?"You hold the highest bid. Wait for another team to raise.":(state.passedUids||[]).includes(currentUser.uid)?"You passed on this player.":!team?"Your franchise seat is not available.":team.squad.length>=team.maxSlots?"Your squad is full.":p.country!=="India"&&team.overseas>=team.maxOverseas?"Your overseas-player limit is full.":team.purse<nextBidAmount?"Insufficient purse for the next bid.":"";
-  if(reason)$("multiFeedback").textContent=reason;
+  if(reason)$("multiFeedback").textContent=reason;else if(allowed)$("multiFeedback").textContent="You are eligible to bid for this player.";
  }
  $("multiPassButton").disabled=state.phase!=="bidding"||!p||!m;
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
