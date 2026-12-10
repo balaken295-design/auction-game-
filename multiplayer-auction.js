@@ -129,7 +129,7 @@ function ensurePanel(){
    </section>
    <aside class="multi-control-column">
     <section class="panel multi-my-franchise"><div class="eyebrow">YOUR FRANCHISE SEAT</div><h2 id="multiTeamName">—</h2><div class="mini-stat"><div class="stat"><small>Remaining purse</small><b id="multiPurse">₹0 Cr</b></div><div class="stat"><small>Squad</small><b id="multiSlots">0 / 25</b></div></div></section>
-    <section class="panel multi-host-controls"><div class="eyebrow">AUCTION CONTROL DESK</div><h2>Host controls</h2><div class="bidbar"><button class="timer-choice active" id="multiTimer10">10 SEC</button><button class="timer-choice" id="multiTimer5">5 SEC</button><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="ghost small" id="multiSkip">CLOSE LOT</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">Only the room host can control the auction timer.</p></section>
+    <section class="panel multi-host-controls"><div class="eyebrow">AUCTION CONTROL DESK</div><h2>Host controls</h2><div class="bidbar"><button class="timer-choice active" id="multiTimer10">TIMER OFF</button><button class="timer-choice" id="multiTimer5">TIMER OFF</button><button class="ghost small" id="multiPause">PAUSE</button><button class="ghost small" id="multiResume">RESUME</button><button class="ghost small" id="multiSkip">CLOSE LOT</button><button class="danger small" id="multiEnd">END AUCTION</button></div><p class="muted" id="multiHostNote">Only the room host can close the current lot. Bidding stays open until the host closes it.</p></section>
    </aside>
   </div>
   <section class="multi-team-board"><div class="multi-board-heading"><div><div class="eyebrow">30 FRANCHISE SEATS · LIVE STATUS</div><h2>THE FRANCHISE WALL</h2><p>All ten franchises, with three independently bidding seats each.</p></div><div class="multi-board-legend"><span><i class="seat-dot live-dot"></i> Active bidder</span><span><i class="seat-dot"></i> Waiting</span></div><div id="multiAiPaddle" class="multi-ai-paddle" hidden><span class="multi-ai-paddle-disc">AI</span><b>AI BIDDER · PADDLE RAISED</b></div></div><div id="multiStandings" class="multi-franchise-grid"></div></section>
@@ -161,7 +161,7 @@ function render(){
  const panel=ensurePanel();panel.classList.remove("hidden");
  const m=myMember(),state=latestState;
  $("multiMySeat").textContent=m?"Your seat: "+teamLabel(m.seatIndex)+" · "+(m.name||"Player"):"You are not listed in this room.";
- $("multiHostNote").textContent=isHost()?"You are the host. Your browser coordinates the auction clock.":"Only the host can control the auction clock.";
+ $("multiHostNote").textContent=isHost()?"You are the host. Your browser coordinates the auction clock.":"The host decides when bidding closes.";
  ["multiTimer10","multiTimer5","multiPause","multiResume","multiSkip","multiEnd"].forEach(id=>$(id).disabled=!isHost()||!state);
  if(!state){
   $("multiPhase").textContent="LOBBY";
@@ -191,7 +191,7 @@ function render(){
  $("multiBidLeader").textContent=leader;
  $("multiNextBid").textContent=p?"NEXT BID · ₹"+money(nextBidAmount)+" Cr":"NEXT BID · —";
  $("multiBidButton").textContent=(state.highBidderUid?"RAISE TO ₹":"OPEN AT ₹")+money(nextBidAmount)+" Cr";
- const allowed=state.phase==="bidding"&&p&&serverNowMs()<deadlineMs(state)&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,nextBidAmount);
+ const allowed=state.phase==="bidding"&&p&&!!m&&state.highBidderUid!==currentUser.uid&&!(state.passedUids||[]).includes(currentUser.uid)&&canAfford(team,p,nextBidAmount);
  $("multiBidButton").disabled=!allowed||busy;
  $("multiPassButton").disabled=state.phase!=="bidding"||!p;
  $("multiTeamName").textContent=team?team.id+" · "+team.franchise:"No seat";
