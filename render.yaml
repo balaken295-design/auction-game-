@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: dsec-auction
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/state
+    envVars:
+      - key: ADMIN_PIN
+        generateValue: true
+      - key: TEAM_PIN
+        generateValue: true
