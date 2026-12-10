@@ -11,7 +11,9 @@ const app = document.querySelector("#app");
 let currentView = "home";
 let selectedSeat = ALL_SEATS[0]?.id ?? "";
 let auctioneerMode = "computer";
-let roomCode = "";\nlet stopWatchingRoom = null;\nlet activeUid = null;
+let roomCode = "";
+let stopWatchingRoom = null;
+let activeUid = null;
 let activeUser = null;
 let auctionMounted = false;
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
@@ -27,7 +29,7 @@ function renderHome() {
         <div class="field"><label for="createName">Your display name</label><input id="createName" maxlength="20" placeholder="Enter your name"></div>
         <div class="field"><label for="createSeat">Your host franchise seat</label><select id="createSeat">${ALL_SEATS.map(s => `<option value="${s.id}">${s.franchise} ${s.id.split("-")[1]} · ${s.role}</option>`).join("")}</select></div>
         <div class="form-row"><div class="field"><label for="format">Auction format</label><select id="format"><option value="mega">Mega auction</option><option value="mini">Mini auction</option></select></div><div class="field"><label for="auctioneer">Auctioneer</label><select id="auctioneer"><option value="computer">Computer auctioneer</option><option value="manual">Manual auctioneer</option></select></div></div>
-        <button class="btn full" id="createRoom">CREATE PRIVATE ROOM</button><p class="hint">Room creation will connect to the existing Firebase service in the next integration stage.</p>
+        <button class="btn full" id="createRoom">CREATE PRIVATE ROOM</button><p class="hint">Firebase room creation and live auction bidding are connected in this build.</p>
       </article>
       <article class="panel"><div class="panel-top"><span class="panel-icon">↗</span><span class="tag">JOIN A ROOM</span></div><h2>Enter the arena</h2><p class="muted">Join as a franchise bidder or enter separately as the manual auctioneer. The auctioneer never occupies a franchise seat.</p>
         <div class="field"><label for="joinCode">Private room code</label><input id="joinCode" maxlength="8" placeholder="e.g. A7K92Q"></div>
@@ -39,8 +41,10 @@ function renderHome() {
     </section>
     <section class="section-head"><div><div class="eyebrow">Ten franchises · thirty seats</div><h2>Choose your side</h2></div><span class="tag">3 SEATS PER TEAM</span></section>
     <div class="team-grid">${teamTiles()}</div>
-    <div class="notice">This is the new interface foundation. Live room creation, synchronized bidding, human microphone streaming and the audited full player/portrait database must be integrated and tested before this version replaces the current live app.</div>`;
-  document.querySelector("#auctioneer").value = auctioneerMode;\n  document.querySelector("#createSeat").value = selectedSeat;\n  document.querySelector("#createSeat").addEventListener("change", e => selectedSeat = e.target.value);
+    <div class="notice">Live room creation and synchronized bidding are connected. This build currently uses the existing 31-player sample; the audited 700–800 player database, human microphone broadcast and full device testing remain outstanding.</div>`;
+  document.querySelector("#auctioneer").value = auctioneerMode;
+  document.querySelector("#createSeat").value = selectedSeat;
+  document.querySelector("#createSeat").addEventListener("change", e => selectedSeat = e.target.value);
   document.querySelector("#seat").value = selectedSeat;
   document.querySelector("#auctioneer").addEventListener("change", e => auctioneerMode = e.target.value);
   document.querySelector("#seat").addEventListener("change", e => selectedSeat = e.target.value);
