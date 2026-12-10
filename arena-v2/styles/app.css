@@ -51,3 +51,24 @@
 .dsec-enter span{font-size:19px}.dsec-enter:active{transform:translateY(1px)}
 .dsec-footnote{text-align:center;color:#8295ad;font-size:9px;letter-spacing:2px;margin:17px 0 0}
 @media(max-width:460px){.dsec-entry{margin-top:0}.dsec-role-grid{gap:7px}.dsec-role{min-height:84px}.dsec-role span{font-size:22px}.dsec-role b{font-size:10px}}
+
+/* Franchise selection cards matching the DSEC entry flow */
+.dsec-entry-wide{width:min(1080px,100%)}
+.dsec-entry-wide .dsec-entry-card{padding:clamp(16px,3vw,28px)}
+.dsec-entry-selects{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dsec-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:5px 0 12px}
+.dsec-section-heading p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.dsec-selected-team{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:34px;padding:0 10px;border:1px solid #f3bd5577;border-radius:9px;color:var(--gold);font-weight:900;font-size:12px}
+.dsec-franchise-section{margin:4px 0 18px}
+.dsec-franchise-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.dsec-franchise-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;min-height:146px;padding:12px;background:#091625;border:1px solid #344b67;border-radius:12px;color:var(--text);text-align:left;transition:border-color .15s,background .15s,transform .15s}
+.dsec-franchise-card:hover{border-color:#d6a74d;transform:translateY(-2px)}
+.dsec-franchise-card.selected{border-color:var(--gold);background:linear-gradient(145deg,#49371988,#102137);box-shadow:inset 0 0 0 1px #f3bd5544}
+.dsec-crest{display:grid;place-items:center;width:42px;height:42px;color:var(--gold)}
+.dsec-crest svg{width:100%;height:100%}
+.dsec-team-name{min-height:30px;font-size:11px;font-weight:850;line-height:1.35}
+.dsec-team-meta{font-size:9px;color:var(--muted)}
+.dsec-team-meta b{color:#f4f7fb;font-weight:800}
+.dsec-pin-field{margin-top:16px;margin-bottom:0}
+@media(max-width:850px){.dsec-franchise-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.dsec-entry-selects{grid-template-columns:1fr;gap:0}.dsec-franchise-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dsec-franchise-card{min-height:140px;padding:10px}.dsec-team-name{font-size:10px}.dsec-entry-wide .dsec-role-grid{margin-bottom:16px}}
