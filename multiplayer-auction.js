@@ -124,7 +124,7 @@ function ensurePanel(){
      <div class="multi-player-poster"><div class="multi-poster-ribbon">NOW ON THE BLOCK</div><div class="multi-player-photo" id="multiAvatar">IPL</div><div class="multi-poster-footer">IPL 2027 · PLAYER LOT</div></div>
      <div class="multi-player-info"><div class="eyebrow">CURRENT PLAYER</div><h2 id="multiPlayerName">Waiting for host</h2><p class="muted" id="multiPlayerMeta">The host will start the auction.</p><div class="player-stats" id="multiPlayerStats"></div><p class="muted" id="multiLastTeam">LAST IPL TEAM · —</p><div class="multi-price-panel"><small>CURRENT BID</small><div class="price" id="multiPrice">₹ —</div><p class="muted" id="multiBidLeader">No active bid</p><p class="multi-next-bid" id="multiNextBid">NEXT BID · —</p></div></div>
     </div>
-    <div class="multi-action-strip"><div class="multi-countdown-box"><small>TIME LEFT</small><div class="timer-readout" id="multiCountdown">00:10</div></div><div class="bidbar"><button id="multiVoiceButton" class="ghost">🔇 AUCTION VOICE OFF</button><select id="multiVoiceSelect" aria-label="Auctioneer voice" title="Choose auctioneer voice" style="max-width:190px;min-width:120px"></select><button id="multiBidButton" disabled>PLACE BID</button><button id="multiPassButton" class="ghost" disabled>PASS</button></div></div>
+    <div class="multi-action-strip"><div class="multi-countdown-box"><small>BIDDING STATUS</small><div class="timer-readout" id="multiCountdown">OPEN</div></div><div class="bidbar"><button id="multiVoiceButton" class="ghost">🔇 AUCTION VOICE OFF</button><select id="multiVoiceSelect" aria-label="Auctioneer voice" title="Choose auctioneer voice" style="max-width:190px;min-width:120px"></select><button id="multiBidButton" disabled>PLACE BID</button><button id="multiPassButton" class="ghost" disabled>PASS</button></div></div>
     <p class="muted" id="multiFeedback" aria-live="polite"></p>
    </section>
    <aside class="multi-control-column">
@@ -142,8 +142,6 @@ function ensurePanel(){
  refreshArenaVoices();if("speechSynthesis" in window)window.speechSynthesis.addEventListener("voiceschanged",refreshArenaVoices);
  $("multiBidButton").onclick=placeBid;
  $("multiPassButton").onclick=passOnPlayer;
- $("multiTimer10").onclick=()=>changeTimer(10);
- $("multiTimer5").onclick=()=>changeTimer(5);
  $("multiPause").onclick=pauseAuction;
  $("multiResume").onclick=resumeAuction;
  $("multiSkip").onclick=()=>settleLot(true);
@@ -162,7 +160,7 @@ function render(){
  const m=myMember(),state=latestState;
  $("multiMySeat").textContent=m?"Your seat: "+teamLabel(m.seatIndex)+" · "+(m.name||"Player"):"You are not listed in this room.";
  $("multiHostNote").textContent=isHost()?"You are the host. Your browser coordinates the auction clock.":"The host decides when bidding closes.";
- ["multiTimer10","multiTimer5","multiPause","multiResume","multiSkip","multiEnd"].forEach(id=>$(id).disabled=!isHost()||!state);
+ ["multiPause","multiResume","multiSkip","multiEnd"].forEach(id=>$(id).disabled=!isHost()||!state);
  if(!state){
   $("multiPhase").textContent="LOBBY";
   $("multiPlayerName").textContent="Waiting for host";
@@ -176,8 +174,6 @@ function render(){
  }
  const team=myTeam(state),p=state.currentPlayer;
  $("multiPhase").textContent=String(state.phase||"bidding").toUpperCase();
- $("multiTimer10").classList.toggle("active",state.timerSeconds===10);
- $("multiTimer5").classList.toggle("active",state.timerSeconds===5);
  $("multiLot").textContent="LOT "+Math.min((state.currentIndex||0)+1,state.players.length)+" / "+state.players.length;
  $("multiPlayerName").textContent=p?.name||"Auction completed";
  $("multiPlayerMeta").textContent=p?[p.role,p.country,p.status].filter(Boolean).join(" · ")+" · Base ₹"+money(p.base)+" Cr":"All players have been auctioned.";
