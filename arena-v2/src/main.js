@@ -1,11 +1,13 @@
 import { FRANCHISES, ALL_SEATS } from "./config/franchises.js";
 import { searchPlayers, getPlayerPoolStatus } from "./data/player-store.js";
+import { createPrivateRoom, joinFranchiseRoom, joinAuctioneerRoom, watchRoom } from "./services/room-service.js";
+import { roomMarkup } from "./features/room-view.js";
 
 const app = document.querySelector("#app");
 let currentView = "home";
 let selectedSeat = ALL_SEATS[0]?.id ?? "";
 let auctioneerMode = "computer";
-let roomCode = "";
+let roomCode = "";\nlet stopWatchingRoom = null;\nlet activeUid = null;
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
 const teamTiles = () => FRANCHISES.map(team => `<div class="team-tile"><b>${team.code}</b><small>${escapeHtml(team.name)}</small></div>`).join("");
 function renderHome() {
@@ -43,6 +45,20 @@ function showNotice(message) {
   let node = document.querySelector("#actionNotice");
   if (!node) { node = document.createElement("div"); node.id = "actionNotice"; node.className = "notice"; app.append(node); }
   node.textContent = message;
+}
+function openRoom(code, uid) {
+  roomCode = code;
+  activeUid = uid;
+  currentView = "room";
+  document.querySelectorAll("[data-view]").forEach(button => button.classList.remove("active"));
+  stopWatchingRoom?.();
+  app.innerHTML = '<div class="empty-state">Connecting to private room…</div>';
+  stopWatchingRoom = watchRoom(roomCode, room => {
+    app.innerHTML = roomMarkup(room, activeUid);
+    document.querySelector("#backHome")?.addEventListener("click", () => {
+      stopWatchingRoom?.(); stopWatchingRoom = null; currentView = "home"; render();
+    });
+  }, error => { app.innerHTML = '<div class="notice">' + escapeHtml(error.message) + '</div>'; });
 }
 function renderPlayers() {
   const status = getPlayerPoolStatus();
